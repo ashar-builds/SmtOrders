@@ -1,0 +1,34 @@
+using Serilog;
+using SmtOrders.Api.Common.Api;
+using SmtOrders.Api.Common.Handlers;
+using SmtOrders.Api.Common.Logging;
+using SmtOrders.Api.Common.Persistence;
+
+Log.Logger = SerilogExtensions.CreateBootstrapLogger();
+
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
+
+    builder.Services.AddSerilogLogging();
+    builder.Services.AddPersistence(builder.Configuration);
+    builder.Services.AddHandlers();
+    builder.Services.AddApiServices();
+
+    var app = builder.Build();
+
+    app.UseApiPipeline();
+
+    app.Run();
+}
+catch (Exception exception) when (exception is not HostAbortedException)
+{
+    Log.Fatal(exception, "The host terminated unexpectedly");
+    throw;
+}
+finally
+{
+    Log.CloseAndFlush();
+}
+
+public partial class Program;
