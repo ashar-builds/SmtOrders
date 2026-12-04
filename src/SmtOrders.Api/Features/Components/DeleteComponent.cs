@@ -7,6 +7,11 @@ public sealed partial class DeleteComponentHandler(IComponentRepository reposito
 {
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
+        if (InputGuard.Id(id, nameof(id)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var component = await repository.GetWithBoardsAsync(id, cancellationToken);
 
         if (component is null)

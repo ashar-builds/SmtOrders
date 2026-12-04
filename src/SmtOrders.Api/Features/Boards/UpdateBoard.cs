@@ -35,6 +35,11 @@ public sealed partial class UpdateBoardHandler(
 {
     public async Task<Result<IdResponse>> HandleAsync(Guid id, UpdateBoardRequest request, CancellationToken cancellationToken)
     {
+        if (InputGuard.Combine(InputGuard.Id(id, nameof(id)), InputGuard.Request(request)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var board = await boards.GetWithComponentsAsync(id, cancellationToken);
 
         if (board is null)

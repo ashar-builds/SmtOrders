@@ -67,6 +67,20 @@ public sealed class OpenApiDocumentTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task Document_EveryOperationWithInputs_DeclaresBadRequest()
+    {
+        var paths = await LoadPathsAsync();
+
+        foreach (var operation in AllOperations(paths))
+        {
+            var hasInputs = operation.Value.TryGetProperty("parameters", out _) || operation.Value.TryGetProperty("requestBody", out _);
+            var declaresBadRequest = operation.Value.GetProperty("responses").TryGetProperty("400", out _);
+
+            Assert.AreEqual(hasInputs, declaresBadRequest, $"{operation.Key}: inputs={hasInputs}, declares 400={declaresBadRequest}");
+        }
+    }
+
+    [TestMethod]
     [DataRow("/api/orders/{id}", false)]
     [DataRow("/api/boards/{id}", true)]
     [DataRow("/api/components/{id}", true)]

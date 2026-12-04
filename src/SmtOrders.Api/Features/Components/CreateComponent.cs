@@ -23,6 +23,11 @@ public sealed partial class CreateComponentHandler(IComponentRepository reposito
 {
     public async Task<Result<IdResponse>> HandleAsync(CreateComponentRequest request, CancellationToken cancellationToken)
     {
+        if (InputGuard.Request(request) is { } invalid)
+        {
+            return invalid;
+        }
+
         var component = new Component { Description = request.Description, Quantity = request.Quantity };
 
         repository.Add(component);

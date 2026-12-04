@@ -18,6 +18,7 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     {
         var logDirectory = Path.Combine(Path.GetTempPath(), "smt-orders-api-tests");
         builder.UseSetting("Serilog:WriteTo:1:Args:path", Path.Combine(logDirectory, "log-.txt"));
+        builder.UseSetting("Database:MigrateOnStartup", "false");
 
         builder.ConfigureServices(services =>
         {

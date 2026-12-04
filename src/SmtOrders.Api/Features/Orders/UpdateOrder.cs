@@ -30,6 +30,11 @@ public sealed partial class UpdateOrderHandler(
 {
     public async Task<Result<IdResponse>> HandleAsync(Guid id, UpdateOrderRequest request, CancellationToken cancellationToken)
     {
+        if (InputGuard.Combine(InputGuard.Id(id, nameof(id)), InputGuard.Request(request)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var order = await orders.GetWithBoardsAsync(id, cancellationToken);
 
         if (order is null)

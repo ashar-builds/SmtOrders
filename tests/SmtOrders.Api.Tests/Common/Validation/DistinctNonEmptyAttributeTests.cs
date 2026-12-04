@@ -31,6 +31,18 @@ public sealed class DistinctNonEmptyAttributeTests
         CollectionAssert.AreEqual(new[] { nameof(Probe.Ids) }, ValidationAssert.InvalidMembers(new Probe { Ids = [First, Second, First] }).ToArray());
 
     [TestMethod]
+    public void Validate_ListContainingTheEmptyId_IsInvalid() =>
+        CollectionAssert.AreEqual(new[] { nameof(Probe.Ids) }, ValidationAssert.InvalidMembers(new Probe { Ids = [First, Guid.Empty] }).ToArray());
+
+    [TestMethod]
+    public void Validate_ListContainingTheEmptyId_ExplainsThatTheEmptyIdIsNotAllowed()
+    {
+        var message = ValidationAssert.Messages(new Probe { Ids = [Guid.Empty] }).Single();
+
+        Assert.Contains("empty id", message);
+    }
+
+    [TestMethod]
     public void Validate_EmptyList_ExplainsThatAtLeastOneIdIsNeeded()
     {
         var message = ValidationAssert.Messages(new Probe { Ids = [] }).Single();

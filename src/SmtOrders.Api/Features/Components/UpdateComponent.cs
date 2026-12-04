@@ -23,6 +23,11 @@ public sealed partial class UpdateComponentHandler(IComponentRepository reposito
 {
     public async Task<Result<IdResponse>> HandleAsync(Guid id, UpdateComponentRequest request, CancellationToken cancellationToken)
     {
+        if (InputGuard.Combine(InputGuard.Id(id, nameof(id)), InputGuard.Request(request)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var component = await repository.FindAsync(id, cancellationToken);
 
         if (component is null)

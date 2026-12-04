@@ -169,6 +169,22 @@ Content-Type: application/json
   "componentIds": ["{{unknownId}}"]
 }
 
+### Error: the empty id is never valid in a route (400, field id)
+GET {{baseUrl}}/api/orders/00000000-0000-0000-0000-000000000000
+
+### Error: the empty id is never valid in a filter (400, field orderId)
+GET {{baseUrl}}/api/boards?orderId=00000000-0000-0000-0000-000000000000
+
+### Error: the empty id is never valid in a selection (400, field BoardIds)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "description": "Empty id selection",
+  "orderDate": "2026-12-04T08:00:00+00:00",
+  "boardIds": ["00000000-0000-0000-0000-000000000000"]
+}
+
 ### Error: an order needs at least one board (400, field BoardIds)
 POST {{baseUrl}}/api/orders
 Content-Type: application/json

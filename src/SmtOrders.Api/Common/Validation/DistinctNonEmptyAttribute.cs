@@ -14,6 +14,11 @@ public sealed class DistinctNonEmptyAttribute() : MinLengthAttribute(1)
             return new ValidationResult($"The field {validationContext.DisplayName} must contain at least one id.", memberNames);
         }
 
+        if (ids.Contains(Guid.Empty))
+        {
+            return new ValidationResult($"The field {validationContext.DisplayName} must not contain the empty id.", memberNames);
+        }
+
         return ids.Distinct().Count() == ids.Count
             ? ValidationResult.Success
             : new ValidationResult($"The field {validationContext.DisplayName} must not contain duplicate ids.", memberNames);

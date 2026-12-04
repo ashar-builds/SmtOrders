@@ -17,6 +17,8 @@ try
 
     var app = builder.Build();
 
+    await app.ApplyDevelopmentMigrationsAsync();
+
     app.UseApiPipeline();
 
     app.Run();

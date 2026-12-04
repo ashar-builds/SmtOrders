@@ -7,6 +7,11 @@ public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILog
 {
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
+        if (InputGuard.Id(id, nameof(id)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var board = await repository.GetWithOrdersAsync(id, cancellationToken);
 
         if (board is null)

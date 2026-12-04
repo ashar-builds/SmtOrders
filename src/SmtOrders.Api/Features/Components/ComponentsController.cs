@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Controllers;
+using SmtOrders.Api.Common.Validation;
 
 namespace SmtOrders.Api.Features.Components;
 
@@ -11,9 +12,10 @@ public sealed class ComponentsController : ApiControllerBase
     /// <summary>Gets all components, optionally only those of one board.</summary>
     /// <param name="boardId">When given, only components of this board are returned.</param>
     [HttpGet]
+    [ValidationProblemResponse]
     [ProducesResponseType<IReadOnlyList<ComponentResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<ComponentResponse>>> GetAll(
-        [FromQuery] Guid? boardId,
+        [FromQuery, NotEmptyGuid] Guid? boardId,
         [FromServices] GetComponentsHandler handler,
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(boardId, cancellationToken));
@@ -21,10 +23,11 @@ public sealed class ComponentsController : ApiControllerBase
     /// <summary>Gets a component.</summary>
     /// <param name="id">The identifier of the component.</param>
     [HttpGet("{id:guid}")]
+    [ValidationProblemResponse]
     [ProducesResponseType<ComponentResponse>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ComponentResponse>> GetById(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         [FromServices] GetComponentByIdHandler handler,
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(id, cancellationToken));
@@ -48,7 +51,7 @@ public sealed class ComponentsController : ApiControllerBase
     [ValidationProblemResponse]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IdResponse>> Update(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         UpdateComponentRequest request,
         [FromServices] UpdateComponentHandler handler,
         CancellationToken cancellationToken) =>
@@ -57,11 +60,12 @@ public sealed class ComponentsController : ApiControllerBase
     /// <summary>Deletes a component that no board uses.</summary>
     /// <param name="id">The identifier of the component.</param>
     [HttpDelete("{id:guid}")]
+    [ValidationProblemResponse]
     [NoContentResponse]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
     public async Task<ActionResult> Delete(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         [FromServices] DeleteComponentHandler handler,
         CancellationToken cancellationToken) =>
         ToNoContent(await handler.HandleAsync(id, cancellationToken));

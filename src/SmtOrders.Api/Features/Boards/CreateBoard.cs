@@ -35,6 +35,11 @@ public sealed partial class CreateBoardHandler(
 {
     public async Task<Result<IdResponse>> HandleAsync(CreateBoardRequest request, CancellationToken cancellationToken)
     {
+        if (InputGuard.Request(request) is { } invalid)
+        {
+            return invalid;
+        }
+
         var selected = await components.GetByIdsAsync(request.ComponentIds.ToList(), cancellationToken);
         var missing = Selection.Missing(request.ComponentIds, selected);
 

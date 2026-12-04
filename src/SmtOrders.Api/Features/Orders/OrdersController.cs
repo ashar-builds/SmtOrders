@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Controllers;
+using SmtOrders.Api.Common.Validation;
 
 namespace SmtOrders.Api.Features.Orders;
 
@@ -19,10 +20,11 @@ public sealed class OrdersController : ApiControllerBase
     /// <summary>Gets an order with its boards and components.</summary>
     /// <param name="id">The identifier of the order.</param>
     [HttpGet("{id:guid}")]
+    [ValidationProblemResponse]
     [ProducesResponseType<OrderResponse>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderResponse>> GetById(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         [FromServices] GetOrderByIdHandler handler,
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(id, cancellationToken));
@@ -47,7 +49,7 @@ public sealed class OrdersController : ApiControllerBase
     [ValidationProblemResponse]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IdResponse>> Update(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         UpdateOrderRequest request,
         [FromServices] UpdateOrderHandler handler,
         CancellationToken cancellationToken) =>
@@ -56,10 +58,11 @@ public sealed class OrdersController : ApiControllerBase
     /// <summary>Deletes an order. Its boards are released, not deleted.</summary>
     /// <param name="id">The identifier of the order.</param>
     [HttpDelete("{id:guid}")]
+    [ValidationProblemResponse]
     [NoContentResponse]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Delete(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         [FromServices] DeleteOrderHandler handler,
         CancellationToken cancellationToken) =>
         ToNoContent(await handler.HandleAsync(id, cancellationToken));

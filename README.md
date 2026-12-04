@@ -14,7 +14,7 @@ Phase 1 (this repository) is the backend. Phase 2 adds a Blazor WebAssembly UI b
 | Persistence | SQL Server through EF Core, with migrations in `Migrations/` |
 | Logging with a common framework | Serilog (console and daily rolling file), request logging, handler logs for every create, update and delete |
 | SOLID, DRY, design patterns | Repository, Result (C# 15 union), Options, Vertical Slice, Dependency Injection. See [Patterns](#patterns-and-principles) |
-| Unit tests | 293 MSTest tests, see [Testing](#testing) |
+| Unit tests | 366 MSTest tests, see [Testing](#testing) |
 | Classes and architecture outline | [Architecture](#architecture) below |
 
 ## Technology
@@ -170,6 +170,25 @@ classDiagram
     ApiControllerBase ..> Result~T~
 ```
 
+### Input validation
+
+Inputs are checked in two layers, so the rules hold no matter who calls a handler.
+
+```mermaid
+flowchart LR
+    Request --> Binding["Controller<br/>JSON binding, data annotations,<br/>[NotEmptyGuid] on route and query ids"]
+    Binding -->|"invalid"| Bad1["400 problem details<br/>(field named in errors)"]
+    Binding -->|"valid"| Guard["Handler<br/>InputGuard: null request, empty ids,<br/>the same annotations again"]
+    Guard -->|"invalid"| Bad2["ValidationError result<br/>400 with reasons"]
+    Guard -->|"valid"| Work["Lookups and changes"]
+```
+
+| Layer | What it checks | Failure |
+|---|---|---|
+| Controller | Strict JSON, request annotations (descriptions, dimensions, quantity, id lists), the route `id` and the `orderId` / `boardId` filters must not be the empty Guid (`00000000-...`) | 400, `errors` names the field |
+| Handler | Every argument again through `InputGuard`: null request, empty ids, and the same request annotations (so the empty, duplicate or empty-Guid selections are rejected even without the controller) | `ValidationError`, mapped to 400 with `reasons`; nothing is looked up or saved |
+| Repository | Trusts its callers (the handlers) | not validated |
+
 ### Deleting something that is still in use
 
 ```mermaid
@@ -218,6 +237,7 @@ sequenceDiagram
 | Open/closed | New resources are added as new slices. The shared mapping, error handling and registration do not change |
 | Dependency inversion | Handlers depend on repository interfaces. The composition root is the only place that picks implementations |
 | DRY | One `ApiControllerBase` maps every result to HTTP. One generic repository. One `Selection.Missing` for unknown ids. Shared `DomainRules`, `[Dimension]`, `[Quantity]` and `[DistinctNonEmpty]` are used by the entity configuration and by every request |
+| Validation in depth | The same annotations drive the controller and `InputGuard` in the handlers, so a rule is written once ([Input validation](#input-validation)) |
 | Global exception handling | `GlobalExceptionHandler` returns RFC 7807 ProblemDetails, logs the exception and never leaks its message |
 
 ## API
@@ -247,6 +267,7 @@ Rules worth knowing:
 - **In use means protected.** A board that is in any order, or a component that is on any board, cannot be deleted. The 409 lists every order or board that uses it. Deleting an order or a board is always allowed and only removes its links, so cleaning up goes order, then boards, then components.
 - **At least one is required.** An order needs at least one board and a board at least one component, on create and on update. An empty list or the same id twice is a 400.
 - **Unknown ids are a 404.** If any selected id does not exist, nothing is saved and the title names the missing ids.
+- **The empty id is a 400, not a 404.** `00000000-0000-0000-0000-000000000000` is never a valid id, in a route, a filter or a selection.
 - Lists are returned in the order the database returns them. There is no sorting.
 - Create and update return only the id.
 - Descriptions are required, at most 200 characters. `length` and `width` are in millimetres, from 0.001 to 999999999999999.999. `quantity` is at least 1.
@@ -260,12 +281,19 @@ Rules worth knowing:
 Prerequisites: the .NET 11 SDK and SQL Server (the default connection string targets LocalDB, `(localdb)\MSSQLLocalDB`, database `AsmptAssignment`).
 
 ```powershell
-dotnet tool restore
-dotnet ef database update --project src/SmtOrders.Api
 dotnet run --project src/SmtOrders.Api
 ```
 
 Then open `http://localhost:5070/scalar`.
+
+**In Development the database is migrated automatically.** On startup the app applies any pending migrations (and logs `Applying N pending migrations` or `The database schema is up to date`). If a migration fails, startup fails. This only happens when the environment is `Development`, and it can be switched off with `Database:MigrateOnStartup` set to `false`. In every other environment nothing is migrated automatically, so run the migrations yourself:
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project src/SmtOrders.Api
+```
+
+The `dotnet ef` tools never trigger the automatic migration.
 
 To use another SQL Server, change `Database:ConnectionString` in `src/SmtOrders.Api/appsettings.json`, or set the environment variable `Database__ConnectionString`. Startup fails with a clear options validation error if it is empty.
 
@@ -282,7 +310,7 @@ dotnet test
 dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
 ```
 
-293 tests, all running without SQL Server or Docker:
+366 tests, all running without SQL Server or Docker:
 
 | Kind | What it covers |
 |---|---|
@@ -290,12 +318,13 @@ dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
 | Controller tests | Every action returns the right status code, body and `Location` header |
 | Repository tests | EF Core on in-memory SQLite with foreign keys enforced: link tables, shared boards and components, filters, no-tracking reads, replacing a selection, restricted deletes, cascading link removal |
 | Domain and validation tests | Selection replacement on the entities, and every create and update request at and beyond each limit, including empty and duplicate id lists |
-| Infrastructure tests | `Result`, response mapping, `GlobalExceptionHandler`, options validation, handler registration, id lookup |
-| HTTP tests | The real pipeline through `WebApplicationFactory`: routing, strict JSON, 400/404/405/409/415/500 responses, selecting existing parts, shared boards and components, the in-use chain across all three levels, and the OpenAPI document |
+| Input validation tests | `InputGuard`, `[NotEmptyGuid]`, `[DistinctNonEmpty]`, and every handler rejecting null, empty-id and invalid arguments without touching a repository |
+| Infrastructure tests | `Result`, response mapping, `GlobalExceptionHandler`, options validation, handler registration, id lookup, and the automatic migration (environment and switch rules, plus the migrator itself on SQLite with a test-only migration) |
+| HTTP tests | The real pipeline through `WebApplicationFactory`: routing, strict JSON, empty ids in routes, filters and selections, 400/404/405/409/415/500 responses, selecting existing parts, shared boards and components, the in-use chain across all three levels, and the OpenAPI document |
 
 Production code line coverage is about 99% (generated migrations and generated OpenAPI support excluded). The remaining lines are the host's fatal-startup path in `Program` and one `DbSet` getter.
 
-The tests use SQLite because it enforces foreign keys like SQL Server does. The SQL Server specifics (the exact delete actions and the data-preserving migration) were checked against LocalDB directly.
+The tests use SQLite because it enforces foreign keys like SQL Server does. The SQL Server specifics (the exact delete actions, the data-preserving migration, and the automatic migration on an empty database) were checked against LocalDB directly.
 
 ## Decisions and trade-offs
 
@@ -303,6 +332,8 @@ The tests use SQLite because it enforces foreign keys like SQL Server does. The 
 - **Controllers with `StatusCode(StatusCodes.X, ...)`**: every response, success or failure, goes through `ApiControllerBase`, so status codes are explicit and uniform.
 - **Handlers are concrete classes**, injected per action. They are small enough that an interface per handler adds noise without adding seams. Repositories are the seams.
 - **Guid v7 keys**: time-ordered and unguessable. SQL Server does not sort `uniqueidentifier` chronologically, which is why lists are unsorted instead of "ordered by id".
+- **Automatic migration only in Development**: it saves a manual step while developing, and the environment check plus the `Database:MigrateOnStartup` switch keep it out of production by construction.
+- **Handlers validate again**: the controller already rejects bad input, but handlers re-check so they stay correct when called from anywhere else. Repositories are not validated; they trust the handlers.
 - **Quantity** is a plain number on the component. It does not mean "how many on this board".
 - **No MediatR or AutoMapper**: explicit handlers and mapping extension methods keep dependencies small.
 - **C# 15 unions for the Result type**: `union Result<T>(T, ResultError)` needs no extra package or language-version setting on .NET 11. A union is a struct and boxes value-type cases, which is acceptable here because results carry reference types. The type is isolated in `Common/Results`.

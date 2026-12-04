@@ -19,6 +19,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddDbContext<AppDbContext>((provider, builder) =>
             builder.UseSqlServer(provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString));
 
+        services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IBoardRepository, BoardRepository>();
         services.AddScoped<IComponentRepository, ComponentRepository>();

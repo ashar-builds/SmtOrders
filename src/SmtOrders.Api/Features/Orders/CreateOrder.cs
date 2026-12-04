@@ -30,6 +30,11 @@ public sealed partial class CreateOrderHandler(
 {
     public async Task<Result<IdResponse>> HandleAsync(CreateOrderRequest request, CancellationToken cancellationToken)
     {
+        if (InputGuard.Request(request) is { } invalid)
+        {
+            return invalid;
+        }
+
         var selected = await boards.GetByIdsAsync(request.BoardIds.ToList(), cancellationToken);
         var missing = Selection.Missing(request.BoardIds, selected);
 

@@ -7,6 +7,11 @@ public sealed partial class DeleteOrderHandler(IOrderRepository repository, ILog
 {
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
+        if (InputGuard.Id(id, nameof(id)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var order = await repository.FindAsync(id, cancellationToken);
 
         if (order is null)

@@ -7,6 +7,11 @@ public sealed class GetComponentsHandler(IComponentRepository repository) : IHan
 {
     public async Task<Result<IReadOnlyList<ComponentResponse>>> HandleAsync(Guid? boardId, CancellationToken cancellationToken)
     {
+        if (InputGuard.OptionalId(boardId, nameof(boardId)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var components = await repository.GetAllAsync(boardId, cancellationToken);
 
         IReadOnlyList<ComponentResponse> responses = components.Select(component => component.ToResponse()).ToList();

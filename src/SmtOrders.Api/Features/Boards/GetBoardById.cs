@@ -7,6 +7,11 @@ public sealed class GetBoardByIdHandler(IBoardRepository repository) : IHandler
 {
     public async Task<Result<BoardResponse>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
+        if (InputGuard.Id(id, nameof(id)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var board = await repository.GetDetailsAsync(id, cancellationToken);
 
         if (board is null)

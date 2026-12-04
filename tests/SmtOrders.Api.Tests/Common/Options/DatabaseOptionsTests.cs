@@ -23,6 +23,31 @@ public sealed class DatabaseOptionsTests(TestContext testContext)
     }
 
     [TestMethod]
+    public void Value_WithoutMigrateOnStartup_DefaultsToTrue()
+    {
+        using var provider = BuildProvider("Server=.;Database=Test");
+
+        Assert.IsTrue(provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup);
+    }
+
+    [TestMethod]
+    public void Value_WithMigrateOnStartupSetToFalse_BindsFalse()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:ConnectionString"] = "Server=.;Database=Test",
+                ["Database:MigrateOnStartup"] = "false",
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddPersistence(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsFalse(provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup);
+    }
+
+    [TestMethod]
     [DataRow("")]
     [DataRow(null)]
     public void Value_WithMissingConnectionString_ThrowsValidationException(string? connectionString)

@@ -7,6 +7,11 @@ public sealed class GetComponentByIdHandler(IComponentRepository repository) : I
 {
     public async Task<Result<ComponentResponse>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
+        if (InputGuard.Id(id, nameof(id)) is { } invalid)
+        {
+            return invalid;
+        }
+
         var component = await repository.GetAsync(id, cancellationToken);
 
         if (component is null)

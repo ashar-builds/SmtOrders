@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Controllers;
+using SmtOrders.Api.Common.Validation;
 
 namespace SmtOrders.Api.Features.Boards;
 
@@ -11,9 +12,10 @@ public sealed class BoardsController : ApiControllerBase
     /// <summary>Gets all boards with their components, optionally only the boards used by one order.</summary>
     /// <param name="orderId">When given, only boards used by this order are returned.</param>
     [HttpGet]
+    [ValidationProblemResponse]
     [ProducesResponseType<IReadOnlyList<BoardResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<BoardResponse>>> GetAll(
-        [FromQuery] Guid? orderId,
+        [FromQuery, NotEmptyGuid] Guid? orderId,
         [FromServices] GetBoardsHandler handler,
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(orderId, cancellationToken));
@@ -21,10 +23,11 @@ public sealed class BoardsController : ApiControllerBase
     /// <summary>Gets a board with its components.</summary>
     /// <param name="id">The identifier of the board.</param>
     [HttpGet("{id:guid}")]
+    [ValidationProblemResponse]
     [ProducesResponseType<BoardResponse>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<BoardResponse>> GetById(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         [FromServices] GetBoardByIdHandler handler,
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(id, cancellationToken));
@@ -49,7 +52,7 @@ public sealed class BoardsController : ApiControllerBase
     [ValidationProblemResponse]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IdResponse>> Update(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         UpdateBoardRequest request,
         [FromServices] UpdateBoardHandler handler,
         CancellationToken cancellationToken) =>
@@ -58,11 +61,12 @@ public sealed class BoardsController : ApiControllerBase
     /// <summary>Deletes a board that no order uses.</summary>
     /// <param name="id">The identifier of the board.</param>
     [HttpDelete("{id:guid}")]
+    [ValidationProblemResponse]
     [NoContentResponse]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
     public async Task<ActionResult> Delete(
-        Guid id,
+        [NotEmptyGuid] Guid id,
         [FromServices] DeleteBoardHandler handler,
         CancellationToken cancellationToken) =>
         ToNoContent(await handler.HandleAsync(id, cancellationToken));
