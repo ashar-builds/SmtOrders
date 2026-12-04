@@ -7,7 +7,7 @@ using SmtOrders.Api.Domain;
 
 namespace SmtOrders.Api.Features.Components;
 
-/// <summary>Payload for updating a component. The board the component is mounted on cannot be changed.</summary>
+/// <summary>Payload for updating a component. Which boards use it is decided by the boards, not here.</summary>
 public sealed record UpdateComponentRequest
 {
     /// <summary>The new description of the component.</summary>

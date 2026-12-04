@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Domain;
-using SmtOrders.Api.Features.Boards;
 using SmtOrders.Api.Features.Components;
 using SmtOrders.Api.Tests.Support;
 
@@ -14,8 +13,6 @@ public sealed class ComponentsControllerTests(TestContext testContext)
 {
     private readonly IComponentRepository components = Substitute.For<IComponentRepository>();
 
-    private readonly IBoardRepository boards = Substitute.For<IBoardRepository>();
-
     private readonly ComponentsController controller = ControllerTestSetup.Prepare(new ComponentsController());
 
     private CancellationToken CancellationToken => testContext.CancellationToken;
@@ -24,7 +21,7 @@ public sealed class ComponentsControllerTests(TestContext testContext)
     public async Task GetAll_WithBoardFilter_ReturnsStatus200WithComponents()
     {
         var boardId = Guid.CreateVersion7();
-        components.GetAllAsync(boardId, CancellationToken).Returns(new List<Component> { TestData.NewComponent(boardId) });
+        components.GetAllAsync(boardId, CancellationToken).Returns(new List<Component> { TestData.NewComponent() });
 
         var actionResult = await controller.GetAll(boardId, new GetComponentsHandler(components), CancellationToken);
 
@@ -35,7 +32,7 @@ public sealed class ComponentsControllerTests(TestContext testContext)
     [TestMethod]
     public async Task GetById_ExistingComponent_ReturnsStatus200WithComponent()
     {
-        var component = TestData.NewComponent(Guid.CreateVersion7(), "Resistor");
+        var component = TestData.NewComponent("Resistor");
         components.GetAsync(component.Id, CancellationToken).Returns(component);
 
         var actionResult = await controller.GetById(component.Id, new GetComponentByIdHandler(components), CancellationToken);
@@ -55,13 +52,11 @@ public sealed class ComponentsControllerTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Create_ExistingBoard_ReturnsStatus201WithIdAndLocation()
+    public async Task Create_ValidRequest_ReturnsStatus201WithIdAndLocation()
     {
-        var boardId = Guid.CreateVersion7();
-        boards.ExistsAsync(boardId, CancellationToken).Returns(true);
-        var request = new CreateComponentRequest { BoardId = boardId, Description = "Resistor", Quantity = 5 };
+        var request = new CreateComponentRequest { Description = "Resistor", Quantity = 5 };
 
-        var actionResult = await controller.Create(request, new CreateComponentHandler(components, boards, NullLogger<CreateComponentHandler>.Instance), CancellationToken);
+        var actionResult = await controller.Create(request, new CreateComponentHandler(components, NullLogger<CreateComponentHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status201Created, ControllerTestSetup.StatusOf(actionResult.Result));
         Assert.AreNotEqual(Guid.Empty, ControllerTestSetup.ValueOf<IdResponse>(actionResult.Result).Id);
@@ -69,21 +64,9 @@ public sealed class ComponentsControllerTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Create_UnknownBoard_ReturnsStatus404()
-    {
-        boards.ExistsAsync(Arg.Any<Guid>(), CancellationToken).Returns(false);
-        var request = new CreateComponentRequest { BoardId = Guid.CreateVersion7(), Description = "Resistor", Quantity = 5 };
-
-        var actionResult = await controller.Create(request, new CreateComponentHandler(components, boards, NullLogger<CreateComponentHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.IsFalse(controller.Response.Headers.ContainsKey("Location"));
-    }
-
-    [TestMethod]
     public async Task Update_ExistingComponent_ReturnsStatus200WithId()
     {
-        var component = TestData.NewComponent(Guid.CreateVersion7());
+        var component = TestData.NewComponent();
         components.FindAsync(component.Id, CancellationToken).Returns(component);
         var request = new UpdateComponentRequest { Description = "New", Quantity = 9 };
 
@@ -105,10 +88,10 @@ public sealed class ComponentsControllerTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Delete_ExistingComponent_ReturnsStatus204()
+    public async Task Delete_ComponentNoBoardUses_ReturnsStatus204()
     {
-        var component = TestData.NewComponent(Guid.CreateVersion7());
-        components.FindAsync(component.Id, CancellationToken).Returns(component);
+        var component = TestData.NewComponent();
+        components.GetWithBoardsAsync(component.Id, CancellationToken).Returns(component);
 
         var actionResult = await controller.Delete(component.Id, new DeleteComponentHandler(components, NullLogger<DeleteComponentHandler>.Instance), CancellationToken);
 
@@ -116,9 +99,21 @@ public sealed class ComponentsControllerTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task Delete_ComponentUsedByABoard_ReturnsStatus409()
+    {
+        var component = TestData.NewComponent();
+        TestData.NewBoard("Board", component);
+        components.GetWithBoardsAsync(component.Id, CancellationToken).Returns(component);
+
+        var actionResult = await controller.Delete(component.Id, new DeleteComponentHandler(components, NullLogger<DeleteComponentHandler>.Instance), CancellationToken);
+
+        Assert.AreEqual(StatusCodes.Status409Conflict, ControllerTestSetup.StatusOf(actionResult));
+    }
+
+    [TestMethod]
     public async Task Delete_UnknownComponent_ReturnsStatus404()
     {
-        components.FindAsync(Arg.Any<Guid>(), CancellationToken).Returns((Component?)null);
+        components.GetWithBoardsAsync(Arg.Any<Guid>(), CancellationToken).Returns((Component?)null);
 
         var actionResult = await controller.Delete(Guid.CreateVersion7(), new DeleteComponentHandler(components, NullLogger<DeleteComponentHandler>.Instance), CancellationToken);
 

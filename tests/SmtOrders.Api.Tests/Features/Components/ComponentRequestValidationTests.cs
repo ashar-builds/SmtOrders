@@ -9,7 +9,6 @@ public sealed class ComponentRequestValidationTests
 {
     private static CreateComponentRequest Create(string description = "Resistor", int quantity = 1) => new()
     {
-        BoardId = Guid.CreateVersion7(),
         Description = description,
         Quantity = quantity,
     };

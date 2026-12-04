@@ -14,22 +14,26 @@ public sealed class OrderRepositoryTests(TestContext testContext) : IDisposable
     public void Dispose() => database.Dispose();
 
     [TestMethod]
-    public async Task Add_ThenSave_PersistsOrder()
+    public async Task Add_OrderWithBoards_PersistsOrderDateAndLinks()
     {
-        var order = TestData.NewOrder("Persisted");
+        var front = TestData.NewBoard("Front");
+        var rear = TestData.NewBoard("Rear");
+        var order = TestData.NewOrder("Persisted", front, rear);
         await using (var writeContext = database.CreateContext())
         {
+            writeContext.AddRange(front, rear);
             var repository = new OrderRepository(writeContext);
             repository.Add(order);
             await repository.SaveChangesAsync(CancellationToken);
         }
 
         await using var readContext = database.CreateContext();
-        var stored = await new OrderRepository(readContext).FindAsync(order.Id, CancellationToken);
+        var stored = await new OrderRepository(readContext).GetWithBoardsAsync(order.Id, CancellationToken);
 
         Assert.IsNotNull(stored);
         Assert.AreEqual("Persisted", stored.Description);
         Assert.AreEqual(order.OrderDate, stored.OrderDate);
+        CollectionAssert.AreEquivalent(new[] { "Front", "Rear" }, stored.Boards.Select(board => board.Description).ToArray());
     }
 
     [TestMethod]
@@ -37,48 +41,20 @@ public sealed class OrderRepositoryTests(TestContext testContext) : IDisposable
     {
         await using var context = database.CreateContext();
 
-        var found = await new OrderRepository(context).FindAsync(Guid.CreateVersion7(), CancellationToken);
-
-        Assert.IsNull(found);
+        Assert.IsNull(await new OrderRepository(context).FindAsync(Guid.CreateVersion7(), CancellationToken));
     }
 
     [TestMethod]
-    public async Task ExistsAsync_ExistingOrder_ReturnsTrue()
+    public async Task GetByIdsAsync_MixOfKnownAndUnknownIds_ReturnsOnlyTheKnownOnes()
     {
-        var order = TestData.NewOrder();
-        await using var context = database.CreateContext();
-        var repository = new OrderRepository(context);
-        repository.Add(order);
-        await repository.SaveChangesAsync(CancellationToken);
-
-        Assert.IsTrue(await repository.ExistsAsync(order.Id, CancellationToken));
-    }
-
-    [TestMethod]
-    public async Task ExistsAsync_UnknownId_ReturnsFalse()
-    {
-        await using var context = database.CreateContext();
-
-        Assert.IsFalse(await new OrderRepository(context).ExistsAsync(Guid.CreateVersion7(), CancellationToken));
-    }
-
-    [TestMethod]
-    public async Task GetWithBoardsAsync_OrderWithBoards_ReturnsBoards()
-    {
-        var order = TestData.NewOrder();
-        await using (var writeContext = database.CreateContext())
-        {
-            writeContext.Orders.Add(order);
-            writeContext.Boards.Add(TestData.NewBoard(order.Id, "First"));
-            writeContext.Boards.Add(TestData.NewBoard(order.Id, "Second"));
-            await writeContext.SaveChangesAsync(CancellationToken);
-        }
+        var first = TestData.NewOrder("First");
+        var second = TestData.NewOrder("Second");
+        await SeedAsync(first, second);
 
         await using var readContext = database.CreateContext();
-        var stored = await new OrderRepository(readContext).GetWithBoardsAsync(order.Id, CancellationToken);
+        var found = await new OrderRepository(readContext).GetByIdsAsync([first.Id, Guid.CreateVersion7()], CancellationToken);
 
-        Assert.IsNotNull(stored);
-        Assert.HasCount(2, stored.Boards);
+        Assert.AreEqual(first.Id, Assert.ContainsSingle(found).Id);
     }
 
     [TestMethod]
@@ -86,23 +62,14 @@ public sealed class OrderRepositoryTests(TestContext testContext) : IDisposable
     {
         await using var context = database.CreateContext();
 
-        var stored = await new OrderRepository(context).GetWithBoardsAsync(Guid.CreateVersion7(), CancellationToken);
-
-        Assert.IsNull(stored);
+        Assert.IsNull(await new OrderRepository(context).GetWithBoardsAsync(Guid.CreateVersion7(), CancellationToken));
     }
 
     [TestMethod]
     public async Task GetWithBoardsAndComponentsAsync_NestedData_ReturnsFullTreeWithoutTracking()
     {
-        var order = TestData.NewOrder();
-        var board = TestData.NewBoard(order.Id);
-        await using (var writeContext = database.CreateContext())
-        {
-            writeContext.Orders.Add(order);
-            writeContext.Boards.Add(board);
-            writeContext.Components.Add(TestData.NewComponent(board.Id, "Resistor", 4));
-            await writeContext.SaveChangesAsync(CancellationToken);
-        }
+        var order = TestData.NewOrder("Order", TestData.NewBoard("Board", TestData.NewComponent("Resistor", 4)));
+        await SeedAsync(order);
 
         await using var readContext = database.CreateContext();
         var stored = await new OrderRepository(readContext).GetWithBoardsAndComponentsAsync(order.Id, CancellationToken);
@@ -116,26 +83,32 @@ public sealed class OrderRepositoryTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task GetAllWithBoardsAndComponentsAsync_MultipleOrders_ReturnsEveryOrderWithItsOwnTree()
+    public async Task GetWithBoardsAndComponentsAsync_UnknownId_ReturnsNull()
     {
-        var first = TestData.NewOrder("First");
-        var second = TestData.NewOrder("Second");
-        var board = TestData.NewBoard(first.Id);
-        await using (var writeContext = database.CreateContext())
-        {
-            writeContext.Orders.AddRange(first, second);
-            writeContext.Boards.Add(board);
-            writeContext.Components.Add(TestData.NewComponent(board.Id));
-            await writeContext.SaveChangesAsync(CancellationToken);
-        }
+        await using var context = database.CreateContext();
+
+        Assert.IsNull(await new OrderRepository(context).GetWithBoardsAndComponentsAsync(Guid.CreateVersion7(), CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task GetAllWithBoardsAndComponentsAsync_BoardSharedByTwoOrders_AppearsInBothTrees()
+    {
+        var shared = TestData.NewBoard("Shared", TestData.NewComponent("Resistor"));
+        var first = TestData.NewOrder("First", shared);
+        var second = TestData.NewOrder("Second", shared, TestData.NewBoard("Own"));
+        var empty = TestData.NewOrder("Empty");
+        await SeedAsync(first, second, empty);
 
         await using var readContext = database.CreateContext();
         var orders = await new OrderRepository(readContext).GetAllWithBoardsAndComponentsAsync(CancellationToken);
 
-        Assert.HasCount(2, orders);
+        Assert.HasCount(3, orders);
         var firstStored = orders.Single(order => order.Id == first.Id);
-        Assert.ContainsSingle(Assert.ContainsSingle(firstStored.Boards).Components);
-        Assert.IsEmpty(orders.Single(order => order.Id == second.Id).Boards);
+        var secondStored = orders.Single(order => order.Id == second.Id);
+        Assert.AreEqual("Shared", Assert.ContainsSingle(firstStored.Boards).Description);
+        Assert.ContainsSingle(firstStored.Boards.Single().Components);
+        CollectionAssert.AreEquivalent(new[] { "Shared", "Own" }, secondStored.Boards.Select(board => board.Description).ToArray());
+        Assert.IsEmpty(orders.Single(order => order.Id == empty.Id).Boards);
         Assert.IsEmpty(readContext.ChangeTracker.Entries());
     }
 
@@ -150,36 +123,56 @@ public sealed class OrderRepositoryTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task Remove_OrderWithoutBoards_DeletesOrder()
+    public async Task ReplaceBoards_ThenSave_ReleasesTheRemovedAndLinksTheAddedWithoutDeletingAnyBoard()
     {
-        var order = TestData.NewOrder();
-        await using var context = database.CreateContext();
-        var repository = new OrderRepository(context);
-        repository.Add(order);
-        await repository.SaveChangesAsync(CancellationToken);
+        var kept = TestData.NewBoard("Kept");
+        var released = TestData.NewBoard("Released");
+        var added = TestData.NewBoard("Added");
+        var order = TestData.NewOrder("Order", kept, released);
+        await SeedAsync(order, added);
 
-        repository.Remove(order);
-        await repository.SaveChangesAsync(CancellationToken);
+        await using (var updateContext = database.CreateContext())
+        {
+            var repository = new OrderRepository(updateContext);
+            var tracked = await repository.GetWithBoardsAsync(order.Id, CancellationToken);
+            var selection = await updateContext.Boards.Where(board => board.Id == kept.Id || board.Id == added.Id).ToListAsync(CancellationToken);
+            tracked!.ReplaceBoards(selection);
+            await repository.SaveChangesAsync(CancellationToken);
+        }
 
-        Assert.IsFalse(await repository.ExistsAsync(order.Id, CancellationToken));
+        await using var readContext = database.CreateContext();
+        var stored = await new OrderRepository(readContext).GetWithBoardsAsync(order.Id, CancellationToken);
+        CollectionAssert.AreEquivalent(new[] { "Kept", "Added" }, stored!.Boards.Select(board => board.Description).ToArray());
+        Assert.AreEqual(3, await readContext.Boards.CountAsync(CancellationToken));
     }
 
     [TestMethod]
-    public async Task Remove_OrderWithBoards_ThrowsBecauseOfRestrictedForeignKey()
+    public async Task Remove_OrderWithBoards_DeletesOrderAndItsLinksButKeepsTheBoards()
     {
-        var order = TestData.NewOrder();
-        await using (var seedContext = database.CreateContext())
+        var board = TestData.NewBoard();
+        var order = TestData.NewOrder("Order", board);
+        var otherOrder = TestData.NewOrder("Other", board);
+        await SeedAsync(order, otherOrder);
+
+        await using (var deleteContext = database.CreateContext())
         {
-            seedContext.Orders.Add(order);
-            seedContext.Boards.Add(TestData.NewBoard(order.Id));
-            await seedContext.SaveChangesAsync(CancellationToken);
+            var repository = new OrderRepository(deleteContext);
+            var tracked = await repository.FindAsync(order.Id, CancellationToken);
+            repository.Remove(tracked!);
+            await repository.SaveChangesAsync(CancellationToken);
         }
 
-        await using var deleteContext = database.CreateContext();
-        var repository = new OrderRepository(deleteContext);
-        var tracked = await repository.FindAsync(order.Id, CancellationToken);
-        repository.Remove(tracked!);
+        await using var readContext = database.CreateContext();
+        Assert.IsNull(await new OrderRepository(readContext).FindAsync(order.Id, CancellationToken));
+        Assert.AreEqual(1, await readContext.Boards.CountAsync(CancellationToken));
+        var remaining = await new OrderRepository(readContext).GetWithBoardsAsync(otherOrder.Id, CancellationToken);
+        Assert.AreEqual(board.Id, Assert.ContainsSingle(remaining!.Boards).Id);
+    }
 
-        await Assert.ThrowsExactlyAsync<DbUpdateException>(() => repository.SaveChangesAsync(CancellationToken));
+    private async Task SeedAsync(params object[] entities)
+    {
+        await using var context = database.CreateContext();
+        context.AddRange(entities);
+        await context.SaveChangesAsync(CancellationToken);
     }
 }

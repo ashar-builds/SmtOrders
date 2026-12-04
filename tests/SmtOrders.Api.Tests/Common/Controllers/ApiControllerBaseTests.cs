@@ -54,6 +54,15 @@ public sealed class ApiControllerBaseTests
     }
 
     [TestMethod]
+    public void ToOk_WithUnmappedErrorType_ReturnsProblem500()
+    {
+        var actionResult = controller.OkFrom(Failure(new UnmappedError("Something else went wrong.")));
+
+        var problem = AssertProblem(actionResult.Result, StatusCodes.Status500InternalServerError, "Something else went wrong.");
+        Assert.IsFalse(problem.Extensions.ContainsKey("reasons"));
+    }
+
+    [TestMethod]
     public void ToCreated_WithValue_ReturnsStatus201WithValueAndLocationHeader()
     {
         var id = Guid.CreateVersion7();
@@ -108,6 +117,8 @@ public sealed class ApiControllerBaseTests
     private static Result<int> Failure(ResultError error) => error;
 
     private static Result<T> Failure<T>(ResultError error) => error;
+
+    private sealed record UnmappedError(string Title) : ResultError(Title);
 
     private sealed class ProbeController : ApiControllerBase
     {

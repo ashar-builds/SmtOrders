@@ -22,19 +22,18 @@ public sealed class ComponentsController : ApiControllerBase
     /// <param name="id">The identifier of the component.</param>
     [HttpGet("{id:guid}")]
     [ProducesResponseType<ComponentResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ComponentResponse>> GetById(
         Guid id,
         [FromServices] GetComponentByIdHandler handler,
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(id, cancellationToken));
 
-    /// <summary>Creates a component for an existing board.</summary>
+    /// <summary>Creates a component. It needs no board; boards select it afterwards.</summary>
     /// <param name="request">The data of the new component.</param>
     [HttpPost]
     [ProducesResponseType<IdResponse>(StatusCodes.Status201Created)]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ValidationProblemResponse]
     public async Task<ActionResult<IdResponse>> Create(
         CreateComponentRequest request,
         [FromServices] CreateComponentHandler handler,
@@ -46,8 +45,8 @@ public sealed class ComponentsController : ApiControllerBase
     /// <param name="request">The new data of the component.</param>
     [HttpPut("{id:guid}")]
     [ProducesResponseType<IdResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ValidationProblemResponse]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IdResponse>> Update(
         Guid id,
         UpdateComponentRequest request,
@@ -55,11 +54,12 @@ public sealed class ComponentsController : ApiControllerBase
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(id, request, cancellationToken));
 
-    /// <summary>Deletes a component.</summary>
+    /// <summary>Deletes a component that no board uses.</summary>
     /// <param name="id">The identifier of the component.</param>
     [HttpDelete("{id:guid}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [NoContentResponse]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
+    [ProblemResponse(StatusCodes.Status409Conflict)]
     public async Task<ActionResult> Delete(
         Guid id,
         [FromServices] DeleteComponentHandler handler,

@@ -19,10 +19,10 @@ public sealed class UpdateComponentHandlerTests(TestContext testContext)
     private CancellationToken CancellationToken => testContext.CancellationToken;
 
     [TestMethod]
-    public async Task HandleAsync_ExistingComponent_UpdatesOwnFieldsKeepsBoardAndSaves()
+    public async Task HandleAsync_ExistingComponent_UpdatesOwnFieldsKeepsBoardsAndSaves()
     {
-        var boardId = Guid.CreateVersion7();
-        var component = TestData.NewComponent(boardId, "Old", 1);
+        var component = TestData.NewComponent("Old", 1);
+        var board = TestData.NewBoard("Board", component);
         repository.FindAsync(component.Id, CancellationToken).Returns(component);
         var request = new UpdateComponentRequest { Description = "New", Quantity = 40 };
 
@@ -31,14 +31,14 @@ public sealed class UpdateComponentHandlerTests(TestContext testContext)
         Assert.AreEqual(component.Id, ResultAssert.Succeeded(result).Id);
         Assert.AreEqual("New", component.Description);
         Assert.AreEqual(40, component.Quantity);
-        Assert.AreEqual(boardId, component.BoardId);
+        Assert.AreSame(board, Assert.ContainsSingle(component.Boards));
         await repository.Received(1).SaveChangesAsync(CancellationToken);
     }
 
     [TestMethod]
     public async Task HandleAsync_ExistingComponent_LogsUpdate()
     {
-        var component = TestData.NewComponent(Guid.CreateVersion7());
+        var component = TestData.NewComponent();
         repository.FindAsync(component.Id, CancellationToken).Returns(component);
         var request = new UpdateComponentRequest { Description = "New", Quantity = 2 };
 

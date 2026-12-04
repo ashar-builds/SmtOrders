@@ -7,17 +7,17 @@ public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILog
 {
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
-        var board = await repository.GetWithComponentsAsync(id, cancellationToken);
+        var board = await repository.GetWithOrdersAsync(id, cancellationToken);
 
         if (board is null)
         {
             return BoardErrors.NotFound(id);
         }
 
-        if (board.Components.Count > 0)
+        if (board.Orders.Count > 0)
         {
-            LogDeleteBlocked(id, board.Components.Count);
-            return BoardErrors.HasComponents(board);
+            LogDeleteBlocked(id, board.Orders.Count);
+            return BoardErrors.InUse(board);
         }
 
         repository.Remove(board);
@@ -30,6 +30,6 @@ public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILog
     [LoggerMessage(Level = LogLevel.Information, Message = "Board {BoardId} was deleted")]
     private partial void LogBoardDeleted(Guid boardId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Board {BoardId} was not deleted because it still has {ComponentCount} components")]
-    private partial void LogDeleteBlocked(Guid boardId, int componentCount);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Board {BoardId} was not deleted because it is used by {OrderCount} orders")]
+    private partial void LogDeleteBlocked(Guid boardId, int orderCount);
 }

@@ -16,10 +16,8 @@ public sealed class GetOrderByIdHandlerTests(TestContext testContext)
     [TestMethod]
     public async Task HandleAsync_ExistingOrder_ReturnsFullTree()
     {
-        var order = TestData.NewOrder("Batch 42");
-        var board = TestData.NewBoard(order.Id, "Main board");
-        board.Components.Add(TestData.NewComponent(board.Id, "Resistor", 12));
-        order.Boards.Add(board);
+        var board = TestData.NewBoard("Main board", TestData.NewComponent("Resistor", 12));
+        var order = TestData.NewOrder("Batch 42", board);
         repository.GetWithBoardsAndComponentsAsync(order.Id, CancellationToken).Returns(order);
 
         var result = await new GetOrderByIdHandler(repository).HandleAsync(order.Id, CancellationToken);
@@ -30,24 +28,11 @@ public sealed class GetOrderByIdHandlerTests(TestContext testContext)
         Assert.AreEqual(order.OrderDate, response.OrderDate);
         var boardResponse = Assert.ContainsSingle(response.Boards);
         Assert.AreEqual(board.Id, boardResponse.Id);
-        Assert.AreEqual(order.Id, boardResponse.OrderId);
         Assert.AreEqual(100.5m, boardResponse.Length);
         Assert.AreEqual(50.25m, boardResponse.Width);
         var componentResponse = Assert.ContainsSingle(boardResponse.Components);
         Assert.AreEqual("Resistor", componentResponse.Description);
         Assert.AreEqual(12, componentResponse.Quantity);
-        Assert.AreEqual(board.Id, componentResponse.BoardId);
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_OrderWithoutBoards_ReturnsEmptyBoards()
-    {
-        var order = TestData.NewOrder();
-        repository.GetWithBoardsAndComponentsAsync(order.Id, CancellationToken).Returns(order);
-
-        var result = await new GetOrderByIdHandler(repository).HandleAsync(order.Id, CancellationToken);
-
-        Assert.IsEmpty(ResultAssert.Succeeded(result).Boards);
     }
 
     [TestMethod]

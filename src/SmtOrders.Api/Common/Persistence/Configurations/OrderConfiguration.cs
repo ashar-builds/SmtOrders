@@ -6,6 +6,8 @@ namespace SmtOrders.Api.Common.Persistence.Configurations;
 
 internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 {
+    public const string BoardLinkTable = "OrderBoards";
+
     public void Configure(EntityTypeBuilder<Order> builder)
     {
         builder.HasKey(order => order.Id);
@@ -14,8 +16,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.OrderDate).IsRequired();
 
         builder.HasMany(order => order.Boards)
-            .WithOne(board => board.Order)
-            .HasForeignKey(board => board.OrderId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .WithMany(board => board.Orders)
+            .UsingEntity<Dictionary<string, object>>(
+                BoardLinkTable,
+                boardSide => boardSide.HasOne<Board>().WithMany().HasForeignKey("BoardId").OnDelete(DeleteBehavior.Restrict),
+                orderSide => orderSide.HasOne<Order>().WithMany().HasForeignKey("OrderId").OnDelete(DeleteBehavior.Cascade),
+                link => link.HasKey("OrderId", "BoardId"));
     }
 }

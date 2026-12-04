@@ -7,17 +7,11 @@ public sealed partial class DeleteOrderHandler(IOrderRepository repository, ILog
 {
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
-        var order = await repository.GetWithBoardsAsync(id, cancellationToken);
+        var order = await repository.FindAsync(id, cancellationToken);
 
         if (order is null)
         {
             return OrderErrors.NotFound(id);
-        }
-
-        if (order.Boards.Count > 0)
-        {
-            LogDeleteBlocked(id, order.Boards.Count);
-            return OrderErrors.HasBoards(order);
         }
 
         repository.Remove(order);
@@ -27,9 +21,6 @@ public sealed partial class DeleteOrderHandler(IOrderRepository repository, ILog
         return Unit.Value;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderId} was deleted")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderId} was deleted and its boards were released")]
     private partial void LogOrderDeleted(Guid orderId);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Order {OrderId} was not deleted because it still has {BoardCount} boards")]
-    private partial void LogDeleteBlocked(Guid orderId, int boardCount);
 }

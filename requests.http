@@ -1,0 +1,283 @@
+@baseUrl = http://localhost:5070
+@unknownId = 00000000-0000-7000-8000-000000000000
+
+### Create component C1 (201 with Location header and { "id": ... }). A component asks for no board
+# @name createResistor
+POST {{baseUrl}}/api/components
+Content-Type: application/json
+
+{
+  "description": "Resistor 10k 0603",
+  "quantity": 25
+}
+
+###
+@resistorId = {{createResistor.response.body.$.id}}
+
+### Create component C2 (201)
+# @name createDiode
+POST {{baseUrl}}/api/components
+Content-Type: application/json
+
+{
+  "description": "Diode 1N4148",
+  "quantity": 10
+}
+
+###
+@diodeId = {{createDiode.response.body.$.id}}
+
+### Create board A by selecting existing components (201)
+# @name createBoardA
+POST {{baseUrl}}/api/boards
+Content-Type: application/json
+
+{
+  "description": "Main control board",
+  "length": 120.5,
+  "width": 80,
+  "componentIds": ["{{resistorId}}", "{{diodeId}}"]
+}
+
+###
+@boardAId = {{createBoardA.response.body.$.id}}
+
+### Create board B that reuses the same resistor (201). The same component can be on many boards
+# @name createBoardB
+POST {{baseUrl}}/api/boards
+Content-Type: application/json
+
+{
+  "description": "Power board",
+  "length": 90,
+  "width": 60.25,
+  "componentIds": ["{{resistorId}}"]
+}
+
+###
+@boardBId = {{createBoardB.response.body.$.id}}
+
+### Create order 1 by selecting existing boards (201)
+# @name createOrder1
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "description": "Batch 42 for line 3",
+  "orderDate": "2026-12-04T08:00:00+00:00",
+  "boardIds": ["{{boardAId}}", "{{boardBId}}"]
+}
+
+###
+@order1Id = {{createOrder1.response.body.$.id}}
+
+### Create order 2 that reuses board B (201). The same board can be in many orders
+# @name createOrder2
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "description": "Batch 43 for line 4",
+  "orderDate": "2026-12-05T09:30:00+00:00",
+  "boardIds": ["{{boardBId}}"]
+}
+
+###
+@order2Id = {{createOrder2.response.body.$.id}}
+
+### List all orders with boards and components (200). Board B appears in both orders
+GET {{baseUrl}}/api/orders
+
+### Get one order as a full tree (200)
+GET {{baseUrl}}/api/orders/{{order1Id}}
+
+### List all boards (200)
+GET {{baseUrl}}/api/boards
+
+### List only the boards used by one order (200)
+GET {{baseUrl}}/api/boards?orderId={{order1Id}}
+
+### Get one board with its components (200)
+GET {{baseUrl}}/api/boards/{{boardAId}}
+
+### List all components (200)
+GET {{baseUrl}}/api/components
+
+### List only the components used by one board (200)
+GET {{baseUrl}}/api/components?boardId={{boardAId}}
+
+### Get one component (200)
+GET {{baseUrl}}/api/components/{{resistorId}}
+
+### Update a component (200 with { "id": ... }). Boards using it see the change
+PUT {{baseUrl}}/api/components/{{resistorId}}
+Content-Type: application/json
+
+{
+  "description": "Resistor 22k 0603",
+  "quantity": 30
+}
+
+### Update board A and replace its components (200). Components left out are released
+PUT {{baseUrl}}/api/boards/{{boardAId}}
+Content-Type: application/json
+
+{
+  "description": "Main control board rev B",
+  "length": 130,
+  "width": 85.25,
+  "componentIds": ["{{resistorId}}", "{{diodeId}}"]
+}
+
+### Update order 1 and replace its boards (200). Boards left out are released, not deleted
+PUT {{baseUrl}}/api/orders/{{order1Id}}
+Content-Type: application/json
+
+{
+  "description": "Batch 42 for line 4",
+  "orderDate": "2026-12-05T09:30:00+00:00",
+  "boardIds": ["{{boardAId}}", "{{boardBId}}"]
+}
+
+### Error: order that does not exist (404 problem details)
+GET {{baseUrl}}/api/orders/{{unknownId}}
+
+### Error: board that does not exist (404)
+GET {{baseUrl}}/api/boards/{{unknownId}}
+
+### Error: component that does not exist (404)
+GET {{baseUrl}}/api/components/{{unknownId}}
+
+### Error: create an order from a board that does not exist (404 naming the missing id)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "description": "Ghost order",
+  "orderDate": "2026-12-04T08:00:00+00:00",
+  "boardIds": ["{{unknownId}}"]
+}
+
+### Error: create a board from a component that does not exist (404)
+POST {{baseUrl}}/api/boards
+Content-Type: application/json
+
+{
+  "description": "Ghost board",
+  "length": 10,
+  "width": 10,
+  "componentIds": ["{{unknownId}}"]
+}
+
+### Error: an order needs at least one board (400, field BoardIds)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "description": "Empty order",
+  "orderDate": "2026-12-04T08:00:00+00:00",
+  "boardIds": []
+}
+
+### Error: a board needs at least one component (400, field ComponentIds)
+POST {{baseUrl}}/api/boards
+Content-Type: application/json
+
+{
+  "description": "Empty board",
+  "length": 10,
+  "width": 10,
+  "componentIds": []
+}
+
+### Error: the same board twice in one selection (400)
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "description": "Duplicate selection",
+  "orderDate": "2026-12-04T08:00:00+00:00",
+  "boardIds": ["{{boardAId}}", "{{boardAId}}"]
+}
+
+### Error: blank description (400 with the field named in "errors")
+POST {{baseUrl}}/api/components
+Content-Type: application/json
+
+{
+  "description": "   ",
+  "quantity": 1
+}
+
+### Error: board length of zero (400)
+POST {{baseUrl}}/api/boards
+Content-Type: application/json
+
+{
+  "description": "Flat board",
+  "length": 0,
+  "width": 10,
+  "componentIds": ["{{resistorId}}"]
+}
+
+### Error: number sent as a string is rejected (400)
+POST {{baseUrl}}/api/boards
+Content-Type: application/json
+
+{
+  "description": "Stringly board",
+  "length": "10",
+  "width": 10,
+  "componentIds": ["{{resistorId}}"]
+}
+
+### Error: component quantity of zero (400)
+POST {{baseUrl}}/api/components
+Content-Type: application/json
+
+{
+  "description": "Missing parts",
+  "quantity": 0
+}
+
+### Error: property names are case sensitive (400)
+POST {{baseUrl}}/api/components
+Content-Type: application/json
+
+{
+  "Description": "Wrong casing",
+  "Quantity": 1
+}
+
+### Error: delete a component that is on boards (409 listing the boards)
+DELETE {{baseUrl}}/api/components/{{resistorId}}
+
+### Error: delete a board that is in orders (409 listing the orders)
+DELETE {{baseUrl}}/api/boards/{{boardBId}}
+
+### Delete order 2 (204). Board B is released, not deleted
+DELETE {{baseUrl}}/api/orders/{{order2Id}}
+
+### Error: board B is still in order 1 (409 listing only order 1)
+DELETE {{baseUrl}}/api/boards/{{boardBId}}
+
+### Delete order 1 (204)
+DELETE {{baseUrl}}/api/orders/{{order1Id}}
+
+### Delete board B now that no order uses it (204)
+DELETE {{baseUrl}}/api/boards/{{boardBId}}
+
+### Delete board A (204)
+DELETE {{baseUrl}}/api/boards/{{boardAId}}
+
+### Delete the resistor now that no board uses it (204)
+DELETE {{baseUrl}}/api/components/{{resistorId}}
+
+### Delete the diode (204)
+DELETE {{baseUrl}}/api/components/{{diodeId}}
+
+### Error: delete something that is already gone (404)
+DELETE {{baseUrl}}/api/orders/{{order1Id}}
+
+### The OpenAPI document (development only)
+GET {{baseUrl}}/openapi/v1.json

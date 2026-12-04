@@ -6,6 +6,8 @@ namespace SmtOrders.Api.Common.Persistence.Configurations;
 
 internal sealed class BoardConfiguration : IEntityTypeConfiguration<Board>
 {
+    public const string ComponentLinkTable = "BoardComponents";
+
     public void Configure(EntityTypeBuilder<Board> builder)
     {
         builder.HasKey(board => board.Id);
@@ -15,8 +17,11 @@ internal sealed class BoardConfiguration : IEntityTypeConfiguration<Board>
         builder.Property(board => board.Width).HasPrecision(DomainRules.DimensionPrecision, DomainRules.DimensionScale);
 
         builder.HasMany(board => board.Components)
-            .WithOne(component => component.Board)
-            .HasForeignKey(component => component.BoardId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .WithMany(component => component.Boards)
+            .UsingEntity<Dictionary<string, object>>(
+                ComponentLinkTable,
+                componentSide => componentSide.HasOne<Component>().WithMany().HasForeignKey("ComponentId").OnDelete(DeleteBehavior.Restrict),
+                boardSide => boardSide.HasOne<Board>().WithMany().HasForeignKey("BoardId").OnDelete(DeleteBehavior.Cascade),
+                link => link.HasKey("BoardId", "ComponentId"));
     }
 }

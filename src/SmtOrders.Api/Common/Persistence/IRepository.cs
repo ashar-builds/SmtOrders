@@ -6,7 +6,7 @@ public interface IRepository<T> where T : class, IEntity
 {
     Task<T?> FindAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken);
+    Task<IReadOnlyList<T>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     void Add(T entity);
 

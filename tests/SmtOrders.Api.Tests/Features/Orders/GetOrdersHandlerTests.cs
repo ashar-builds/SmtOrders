@@ -15,11 +15,9 @@ public sealed class GetOrdersHandlerTests(TestContext testContext)
     [TestMethod]
     public async Task HandleAsync_ExistingOrders_ReturnsEveryOrderWithItsTreeInRepositoryOrder()
     {
-        var first = TestData.NewOrder("First");
-        var board = TestData.NewBoard(first.Id);
-        board.Components.Add(TestData.NewComponent(board.Id));
-        first.Boards.Add(board);
-        var second = TestData.NewOrder("Second");
+        var shared = TestData.NewBoard("Shared", TestData.NewComponent());
+        var first = TestData.NewOrder("First", shared);
+        var second = TestData.NewOrder("Second", shared);
         repository.GetAllWithBoardsAndComponentsAsync(CancellationToken).Returns(new List<Order> { first, second });
 
         var result = await new GetOrdersHandler(repository).HandleAsync(CancellationToken);
@@ -28,8 +26,9 @@ public sealed class GetOrdersHandlerTests(TestContext testContext)
         Assert.HasCount(2, responses);
         Assert.AreEqual("First", responses[0].Description);
         Assert.AreEqual("Second", responses[1].Description);
-        Assert.ContainsSingle(Assert.ContainsSingle(responses[0].Boards).Components);
-        Assert.IsEmpty(responses[1].Boards);
+        Assert.AreEqual(shared.Id, Assert.ContainsSingle(responses[0].Boards).Id);
+        Assert.AreEqual(shared.Id, Assert.ContainsSingle(responses[1].Boards).Id);
+        Assert.ContainsSingle(responses[0].Boards[0].Components);
     }
 
     [TestMethod]

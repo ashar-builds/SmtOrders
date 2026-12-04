@@ -14,15 +14,11 @@ public sealed class ComponentRepositoryTests(TestContext testContext) : IDisposa
     public void Dispose() => database.Dispose();
 
     [TestMethod]
-    public async Task Add_ThenSave_PersistsComponent()
+    public async Task Add_ThenSave_PersistsStandaloneComponent()
     {
-        var order = TestData.NewOrder();
-        var board = TestData.NewBoard(order.Id);
-        var component = TestData.NewComponent(board.Id, "Resistor 10k", 25);
+        var component = TestData.NewComponent("Resistor 10k", 25);
         await using (var writeContext = database.CreateContext())
         {
-            writeContext.Orders.Add(order);
-            writeContext.Boards.Add(board);
             var repository = new ComponentRepository(writeContext);
             repository.Add(component);
             await repository.SaveChangesAsync(CancellationToken);
@@ -34,40 +30,13 @@ public sealed class ComponentRepositoryTests(TestContext testContext) : IDisposa
         Assert.IsNotNull(stored);
         Assert.AreEqual("Resistor 10k", stored.Description);
         Assert.AreEqual(25, stored.Quantity);
-        Assert.AreEqual(board.Id, stored.BoardId);
-    }
-
-    [TestMethod]
-    public async Task Add_WithUnknownBoard_ThrowsBecauseOfForeignKey()
-    {
-        await using var context = database.CreateContext();
-        var repository = new ComponentRepository(context);
-        repository.Add(TestData.NewComponent(Guid.CreateVersion7()));
-
-        await Assert.ThrowsExactlyAsync<DbUpdateException>(() => repository.SaveChangesAsync(CancellationToken));
-    }
-
-    [TestMethod]
-    public async Task ExistsAsync_UnknownId_ReturnsFalse()
-    {
-        await using var context = database.CreateContext();
-
-        Assert.IsFalse(await new ComponentRepository(context).ExistsAsync(Guid.CreateVersion7(), CancellationToken));
     }
 
     [TestMethod]
     public async Task GetAsync_ExistingComponent_ReturnsItWithoutTracking()
     {
-        var order = TestData.NewOrder();
-        var board = TestData.NewBoard(order.Id);
-        var component = TestData.NewComponent(board.Id, "Fuse", 3);
-        await using (var writeContext = database.CreateContext())
-        {
-            writeContext.Orders.Add(order);
-            writeContext.Boards.Add(board);
-            writeContext.Components.Add(component);
-            await writeContext.SaveChangesAsync(CancellationToken);
-        }
+        var component = TestData.NewComponent("Fuse", 3);
+        await SeedAsync(component);
 
         await using var readContext = database.CreateContext();
         var stored = await new ComponentRepository(readContext).GetAsync(component.Id, CancellationToken);
@@ -86,46 +55,82 @@ public sealed class ComponentRepositoryTests(TestContext testContext) : IDisposa
     }
 
     [TestMethod]
-    public async Task GetAllAsync_WithoutFilter_ReturnsComponentsOfEveryBoard()
+    public async Task GetByIdsAsync_MixOfKnownAndUnknownIds_ReturnsOnlyTheKnownOnes()
     {
-        var order = TestData.NewOrder();
-        var firstBoard = TestData.NewBoard(order.Id, "First");
-        var secondBoard = TestData.NewBoard(order.Id, "Second");
-        await using (var writeContext = database.CreateContext())
-        {
-            writeContext.Orders.Add(order);
-            writeContext.Boards.AddRange(firstBoard, secondBoard);
-            writeContext.Components.Add(TestData.NewComponent(firstBoard.Id));
-            writeContext.Components.Add(TestData.NewComponent(secondBoard.Id));
-            await writeContext.SaveChangesAsync(CancellationToken);
-        }
+        var first = TestData.NewComponent("First");
+        var second = TestData.NewComponent("Second");
+        var third = TestData.NewComponent("Third");
+        await SeedAsync(first, second, third);
+
+        await using var readContext = database.CreateContext();
+        var found = await new ComponentRepository(readContext).GetByIdsAsync([first.Id, third.Id, Guid.CreateVersion7()], CancellationToken);
+
+        CollectionAssert.AreEquivalent(new[] { first.Id, third.Id }, found.Select(component => component.Id).ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetByIdsAsync_NoMatches_ReturnsEmptyList()
+    {
+        await using var context = database.CreateContext();
+
+        var found = await new ComponentRepository(context).GetByIdsAsync([Guid.CreateVersion7()], CancellationToken);
+
+        Assert.IsEmpty(found);
+    }
+
+    [TestMethod]
+    public async Task GetWithBoardsAsync_ComponentUsedByTwoBoards_ReturnsBothBoards()
+    {
+        var component = TestData.NewComponent();
+        await SeedAsync(TestData.NewBoard("Front", component), TestData.NewBoard("Rear", component));
+
+        await using var readContext = database.CreateContext();
+        var stored = await new ComponentRepository(readContext).GetWithBoardsAsync(component.Id, CancellationToken);
+
+        Assert.IsNotNull(stored);
+        CollectionAssert.AreEquivalent(new[] { "Front", "Rear" }, stored.Boards.Select(board => board.Description).ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetWithBoardsAsync_UnknownId_ReturnsNull()
+    {
+        await using var context = database.CreateContext();
+
+        Assert.IsNull(await new ComponentRepository(context).GetWithBoardsAsync(Guid.CreateVersion7(), CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task GetAllAsync_WithoutFilter_ReturnsEveryComponentIncludingUnusedOnes()
+    {
+        var used = TestData.NewComponent("Used");
+        var unused = TestData.NewComponent("Unused");
+        await SeedAsync(unused, TestData.NewBoard("Board", used));
 
         await using var readContext = database.CreateContext();
         var components = await new ComponentRepository(readContext).GetAllAsync(null, CancellationToken);
 
-        Assert.HasCount(2, components);
+        CollectionAssert.AreEquivalent(new[] { "Used", "Unused" }, components.Select(component => component.Description).ToArray());
         Assert.IsEmpty(readContext.ChangeTracker.Entries());
     }
 
     [TestMethod]
-    public async Task GetAllAsync_WithBoardFilter_ReturnsOnlyThatBoardsComponents()
+    public async Task GetAllAsync_WithBoardFilter_ReturnsOnlyComponentsOnThatBoardAndSharedOnesForBothBoards()
     {
-        var order = TestData.NewOrder();
-        var firstBoard = TestData.NewBoard(order.Id, "First");
-        var secondBoard = TestData.NewBoard(order.Id, "Second");
-        await using (var writeContext = database.CreateContext())
-        {
-            writeContext.Orders.Add(order);
-            writeContext.Boards.AddRange(firstBoard, secondBoard);
-            writeContext.Components.Add(TestData.NewComponent(firstBoard.Id, "Wanted"));
-            writeContext.Components.Add(TestData.NewComponent(secondBoard.Id, "Other"));
-            await writeContext.SaveChangesAsync(CancellationToken);
-        }
+        var shared = TestData.NewComponent("Shared");
+        var onlyFront = TestData.NewComponent("OnlyFront");
+        var onlyRear = TestData.NewComponent("OnlyRear");
+        var front = TestData.NewBoard("Front", shared, onlyFront);
+        var rear = TestData.NewBoard("Rear", shared, onlyRear);
+        await SeedAsync(front, rear);
 
         await using var readContext = database.CreateContext();
-        var components = await new ComponentRepository(readContext).GetAllAsync(firstBoard.Id, CancellationToken);
+        var repository = new ComponentRepository(readContext);
 
-        Assert.AreEqual("Wanted", Assert.ContainsSingle(components).Description);
+        var frontComponents = await repository.GetAllAsync(front.Id, CancellationToken);
+        var rearComponents = await repository.GetAllAsync(rear.Id, CancellationToken);
+
+        CollectionAssert.AreEquivalent(new[] { "Shared", "OnlyFront" }, frontComponents.Select(component => component.Description).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "Shared", "OnlyRear" }, rearComponents.Select(component => component.Description).ToArray());
     }
 
     [TestMethod]
@@ -139,21 +144,37 @@ public sealed class ComponentRepositoryTests(TestContext testContext) : IDisposa
     }
 
     [TestMethod]
-    public async Task Remove_Component_DeletesComponent()
+    public async Task Remove_UnusedComponent_DeletesComponent()
     {
-        var order = TestData.NewOrder();
-        var board = TestData.NewBoard(order.Id);
-        var component = TestData.NewComponent(board.Id);
+        var component = TestData.NewComponent();
+        await SeedAsync(component);
         await using var context = database.CreateContext();
-        context.Orders.Add(order);
-        context.Boards.Add(board);
-        context.Components.Add(component);
-        await context.SaveChangesAsync(CancellationToken);
         var repository = new ComponentRepository(context);
+        var tracked = await repository.FindAsync(component.Id, CancellationToken);
 
-        repository.Remove(component);
+        repository.Remove(tracked!);
         await repository.SaveChangesAsync(CancellationToken);
 
-        Assert.IsFalse(await repository.ExistsAsync(component.Id, CancellationToken));
+        Assert.IsNull(await new ComponentRepository(database.CreateContext()).GetAsync(component.Id, CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task Remove_ComponentUsedByABoard_IsRefusedByTheDatabase()
+    {
+        var component = TestData.NewComponent();
+        await SeedAsync(TestData.NewBoard("Board", component));
+        await using var context = database.CreateContext();
+        var repository = new ComponentRepository(context);
+        var tracked = await repository.FindAsync(component.Id, CancellationToken);
+        repository.Remove(tracked!);
+
+        await Assert.ThrowsExactlyAsync<DbUpdateException>(() => repository.SaveChangesAsync(CancellationToken));
+    }
+
+    private async Task SeedAsync(params object[] entities)
+    {
+        await using var context = database.CreateContext();
+        context.AddRange(entities);
+        await context.SaveChangesAsync(CancellationToken);
     }
 }

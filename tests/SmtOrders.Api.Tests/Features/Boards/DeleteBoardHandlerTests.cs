@@ -18,10 +18,10 @@ public sealed class DeleteBoardHandlerTests(TestContext testContext)
     private CancellationToken CancellationToken => testContext.CancellationToken;
 
     [TestMethod]
-    public async Task HandleAsync_BoardWithoutComponents_RemovesSavesAndLogs()
+    public async Task HandleAsync_BoardNoOrderUses_RemovesSavesAndLogs()
     {
-        var board = TestData.NewBoard(Guid.CreateVersion7());
-        repository.GetWithComponentsAsync(board.Id, CancellationToken).Returns(board);
+        var board = TestData.NewBoard("Board", TestData.NewComponent());
+        repository.GetWithOrdersAsync(board.Id, CancellationToken).Returns(board);
 
         var result = await new DeleteBoardHandler(repository, logger).HandleAsync(board.Id, CancellationToken);
 
@@ -32,32 +32,30 @@ public sealed class DeleteBoardHandlerTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task HandleAsync_BoardWithComponents_ReturnsConflictListingEachComponent()
+    public async Task HandleAsync_BoardUsedByOrders_ReturnsConflictListingEachOrder()
     {
-        var board = TestData.NewBoard(Guid.CreateVersion7());
-        var resistor = TestData.NewComponent(board.Id, "Resistor", 5);
-        var diode = TestData.NewComponent(board.Id, "Diode", 2);
-        board.Components.Add(resistor);
-        board.Components.Add(diode);
-        repository.GetWithComponentsAsync(board.Id, CancellationToken).Returns(board);
+        var board = TestData.NewBoard();
+        var january = TestData.NewOrder("January batch", board);
+        var february = TestData.NewOrder("February batch", board);
+        repository.GetWithOrdersAsync(board.Id, CancellationToken).Returns(board);
 
         var result = await new DeleteBoardHandler(repository, logger).HandleAsync(board.Id, CancellationToken);
 
         var error = ResultAssert.Failed<Unit, ConflictError>(result);
         Assert.Contains("cannot be deleted", error.Title);
         Assert.HasCount(2, error.Reasons);
-        Assert.Contains(resistor.Id.ToString(), error.Reasons[0]);
-        Assert.Contains("Resistor", error.Reasons[0]);
-        Assert.Contains("quantity 5", error.Reasons[0]);
-        Assert.Contains(diode.Id.ToString(), error.Reasons[1]);
+        Assert.Contains(january.Id.ToString(), error.Reasons[0]);
+        Assert.Contains("January batch", error.Reasons[0]);
+        Assert.Contains(february.Id.ToString(), error.Reasons[1]);
+        Assert.Contains("February batch", error.Reasons[1]);
     }
 
     [TestMethod]
-    public async Task HandleAsync_BoardWithComponents_DoesNotRemoveOrSaveAndLogsWarning()
+    public async Task HandleAsync_BoardUsedByOrders_DoesNotRemoveOrSaveAndLogsWarning()
     {
-        var board = TestData.NewBoard(Guid.CreateVersion7());
-        board.Components.Add(TestData.NewComponent(board.Id));
-        repository.GetWithComponentsAsync(board.Id, CancellationToken).Returns(board);
+        var board = TestData.NewBoard();
+        TestData.NewOrder("Order", board);
+        repository.GetWithOrdersAsync(board.Id, CancellationToken).Returns(board);
 
         await new DeleteBoardHandler(repository, logger).HandleAsync(board.Id, CancellationToken);
 
@@ -72,7 +70,7 @@ public sealed class DeleteBoardHandlerTests(TestContext testContext)
     public async Task HandleAsync_UnknownBoard_ReturnsNotFoundAndDoesNothing()
     {
         var id = Guid.CreateVersion7();
-        repository.GetWithComponentsAsync(id, CancellationToken).Returns((Board?)null);
+        repository.GetWithOrdersAsync(id, CancellationToken).Returns((Board?)null);
 
         var result = await new DeleteBoardHandler(repository, logger).HandleAsync(id, CancellationToken);
 

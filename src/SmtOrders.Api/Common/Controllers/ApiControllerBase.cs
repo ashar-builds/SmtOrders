@@ -5,7 +5,6 @@ namespace SmtOrders.Api.Common.Controllers;
 
 /// <summary>Base class that translates handler results into HTTP responses.</summary>
 [ApiController]
-[Produces("application/json")]
 public abstract class ApiControllerBase : ControllerBase
 {
     protected ActionResult<T> ToOk<T>(Result<T> result) =>

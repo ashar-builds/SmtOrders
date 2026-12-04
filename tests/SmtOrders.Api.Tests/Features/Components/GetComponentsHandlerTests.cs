@@ -15,9 +15,8 @@ public sealed class GetComponentsHandlerTests(TestContext testContext)
     [TestMethod]
     public async Task HandleAsync_WithoutFilter_ReturnsAllComponentsInRepositoryOrder()
     {
-        var boardId = Guid.CreateVersion7();
         repository.GetAllAsync(null, CancellationToken)
-            .Returns(new List<Component> { TestData.NewComponent(boardId, "First"), TestData.NewComponent(boardId, "Second") });
+            .Returns(new List<Component> { TestData.NewComponent("First"), TestData.NewComponent("Second") });
 
         var result = await new GetComponentsHandler(repository).HandleAsync(null, CancellationToken);
 
@@ -31,7 +30,7 @@ public sealed class GetComponentsHandlerTests(TestContext testContext)
     public async Task HandleAsync_WithBoardFilter_PassesTheBoardIdToTheRepository()
     {
         var boardId = Guid.CreateVersion7();
-        repository.GetAllAsync(boardId, CancellationToken).Returns(new List<Component> { TestData.NewComponent(boardId) });
+        repository.GetAllAsync(boardId, CancellationToken).Returns(new List<Component> { TestData.NewComponent() });
 
         var result = await new GetComponentsHandler(repository).HandleAsync(boardId, CancellationToken);
 

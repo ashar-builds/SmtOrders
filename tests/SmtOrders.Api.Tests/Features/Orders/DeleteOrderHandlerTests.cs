@@ -18,10 +18,10 @@ public sealed class DeleteOrderHandlerTests(TestContext testContext)
     private CancellationToken CancellationToken => testContext.CancellationToken;
 
     [TestMethod]
-    public async Task HandleAsync_OrderWithoutBoards_RemovesSavesAndLogs()
+    public async Task HandleAsync_ExistingOrder_RemovesSavesAndLogs()
     {
         var order = TestData.NewOrder();
-        repository.GetWithBoardsAsync(order.Id, CancellationToken).Returns(order);
+        repository.FindAsync(order.Id, CancellationToken).Returns(order);
 
         var result = await new DeleteOrderHandler(repository, logger).HandleAsync(order.Id, CancellationToken);
 
@@ -30,50 +30,26 @@ public sealed class DeleteOrderHandlerTests(TestContext testContext)
         await repository.Received(1).SaveChangesAsync(CancellationToken);
         var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
         Assert.AreEqual(LogLevel.Information, record.Level);
+        Assert.Contains(order.Id.ToString(), record.Message);
     }
 
     [TestMethod]
-    public async Task HandleAsync_OrderWithBoards_ReturnsConflictListingEachBoard()
+    public async Task HandleAsync_OrderWithBoards_IsStillDeletedBecauseBoardsAreOnlyReleased()
     {
-        var order = TestData.NewOrder();
-        var first = TestData.NewBoard(order.Id, "Front panel");
-        var second = TestData.NewBoard(order.Id, "Rear panel");
-        order.Boards.Add(first);
-        order.Boards.Add(second);
-        repository.GetWithBoardsAsync(order.Id, CancellationToken).Returns(order);
+        var order = TestData.NewOrder("Order", TestData.NewBoard("Front"), TestData.NewBoard("Rear"));
+        repository.FindAsync(order.Id, CancellationToken).Returns(order);
 
         var result = await new DeleteOrderHandler(repository, logger).HandleAsync(order.Id, CancellationToken);
 
-        var error = ResultAssert.Failed<Unit, ConflictError>(result);
-        Assert.Contains("cannot be deleted", error.Title);
-        Assert.HasCount(2, error.Reasons);
-        Assert.Contains(first.Id.ToString(), error.Reasons[0]);
-        Assert.Contains("Front panel", error.Reasons[0]);
-        Assert.Contains(second.Id.ToString(), error.Reasons[1]);
-        Assert.Contains("Rear panel", error.Reasons[1]);
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_OrderWithBoards_DoesNotRemoveOrSaveAndLogsWarning()
-    {
-        var order = TestData.NewOrder();
-        order.Boards.Add(TestData.NewBoard(order.Id));
-        repository.GetWithBoardsAsync(order.Id, CancellationToken).Returns(order);
-
-        await new DeleteOrderHandler(repository, logger).HandleAsync(order.Id, CancellationToken);
-
-        repository.DidNotReceive().Remove(Arg.Any<Order>());
-        await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
-        Assert.AreEqual(LogLevel.Warning, record.Level);
-        Assert.Contains(order.Id.ToString(), record.Message);
+        Assert.AreEqual(Unit.Value, ResultAssert.Succeeded(result));
+        repository.Received(1).Remove(order);
     }
 
     [TestMethod]
     public async Task HandleAsync_UnknownOrder_ReturnsNotFoundAndDoesNothing()
     {
         var id = Guid.CreateVersion7();
-        repository.GetWithBoardsAsync(id, CancellationToken).Returns((Order?)null);
+        repository.FindAsync(id, CancellationToken).Returns((Order?)null);
 
         var result = await new DeleteOrderHandler(repository, logger).HandleAsync(id, CancellationToken);
 
@@ -81,5 +57,6 @@ public sealed class DeleteOrderHandlerTests(TestContext testContext)
         Assert.Contains(id.ToString(), error.Title);
         repository.DidNotReceive().Remove(Arg.Any<Order>());
         await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        Assert.IsEmpty(logger.Collector.GetSnapshot());
     }
 }

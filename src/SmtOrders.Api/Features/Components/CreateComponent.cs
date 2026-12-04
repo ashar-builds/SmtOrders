@@ -4,51 +4,34 @@ using SmtOrders.Api.Common.Handlers;
 using SmtOrders.Api.Common.Results;
 using SmtOrders.Api.Common.Validation;
 using SmtOrders.Api.Domain;
-using SmtOrders.Api.Features.Boards;
 
 namespace SmtOrders.Api.Features.Components;
 
-/// <summary>Payload for creating a component.</summary>
+/// <summary>Payload for creating a component. A component is created on its own and selected by boards afterwards.</summary>
 public sealed record CreateComponentRequest
 {
-    /// <summary>The identifier of the board the component is mounted on.</summary>
-    public required Guid BoardId { get; init; }
-
     /// <summary>The description of the component.</summary>
     [Required, MaxLength(DomainRules.DescriptionMaxLength)]
     public required string Description { get; init; }
 
-    /// <summary>How many of this component are placed on the board.</summary>
+    /// <summary>The quantity recorded for the component.</summary>
     [Quantity]
     public required int Quantity { get; init; }
 }
 
-public sealed partial class CreateComponentHandler(
-    IComponentRepository components,
-    IBoardRepository boards,
-    ILogger<CreateComponentHandler> logger) : IHandler
+public sealed partial class CreateComponentHandler(IComponentRepository repository, ILogger<CreateComponentHandler> logger) : IHandler
 {
     public async Task<Result<IdResponse>> HandleAsync(CreateComponentRequest request, CancellationToken cancellationToken)
     {
-        if (!await boards.ExistsAsync(request.BoardId, cancellationToken))
-        {
-            return BoardErrors.NotFound(request.BoardId);
-        }
+        var component = new Component { Description = request.Description, Quantity = request.Quantity };
 
-        var component = new Component
-        {
-            BoardId = request.BoardId,
-            Description = request.Description,
-            Quantity = request.Quantity,
-        };
+        repository.Add(component);
+        await repository.SaveChangesAsync(cancellationToken);
 
-        components.Add(component);
-        await components.SaveChangesAsync(cancellationToken);
-
-        LogComponentCreated(component.Id, component.BoardId);
+        LogComponentCreated(component.Id);
         return new IdResponse(component.Id);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Component {ComponentId} was created for board {BoardId}")]
-    private partial void LogComponentCreated(Guid componentId, Guid boardId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Component {ComponentId} was created")]
+    private partial void LogComponentCreated(Guid componentId);
 }

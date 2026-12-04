@@ -9,4 +9,6 @@ public sealed class Order : IEntity
     public required DateTimeOffset OrderDate { get; set; }
 
     public ICollection<Board> Boards { get; } = [];
+
+    public void ReplaceBoards(IEnumerable<Board> boards) => Boards.ReplaceWith(boards);
 }

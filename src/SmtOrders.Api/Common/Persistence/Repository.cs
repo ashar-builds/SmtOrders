@@ -12,8 +12,8 @@ public abstract class Repository<T>(AppDbContext context) : IRepository<T> where
     public async Task<T?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         await Set.FindAsync([id], cancellationToken);
 
-    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
-        Set.AnyAsync(entity => entity.Id == id, cancellationToken);
+    public async Task<IReadOnlyList<T>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await Set.Where(entity => ids.Contains(entity.Id)).ToListAsync(cancellationToken);
 
     public void Add(T entity) => Set.Add(entity);
 

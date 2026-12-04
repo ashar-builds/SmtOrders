@@ -16,15 +16,13 @@ public sealed class GetComponentByIdHandlerTests(TestContext testContext)
     [TestMethod]
     public async Task HandleAsync_ExistingComponent_ReturnsComponent()
     {
-        var boardId = Guid.CreateVersion7();
-        var component = TestData.NewComponent(boardId, "Capacitor", 8);
+        var component = TestData.NewComponent("Capacitor", 8);
         repository.GetAsync(component.Id, CancellationToken).Returns(component);
 
         var result = await new GetComponentByIdHandler(repository).HandleAsync(component.Id, CancellationToken);
 
         var response = ResultAssert.Succeeded(result);
         Assert.AreEqual(component.Id, response.Id);
-        Assert.AreEqual(boardId, response.BoardId);
         Assert.AreEqual("Capacitor", response.Description);
         Assert.AreEqual(8, response.Quantity);
     }

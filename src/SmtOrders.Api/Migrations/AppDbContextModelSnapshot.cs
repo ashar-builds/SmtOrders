@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204101720_InitialCreate";
+    public override string LastMigrationId => "20261204122328_ReusableBoardsAndComponents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,36 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("BoardComponents", b =>
+            {
+                b.Property<Guid>("BoardId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ComponentId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("BoardId", "ComponentId");
+
+                b.HasIndex("ComponentId");
+
+                b.ToTable("BoardComponents");
+            });
+
+        modelBuilder.Entity("OrderBoards", b =>
+            {
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("BoardId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("OrderId", "BoardId");
+
+                b.HasIndex("BoardId");
+
+                b.ToTable("OrderBoards");
+            });
 
         modelBuilder.Entity("SmtOrders.Api.Domain.Board", b =>
             {
@@ -41,16 +71,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(18, 3)
                     .HasColumnType("decimal(18,3)");
 
-                b.Property<Guid>("OrderId")
-                    .HasColumnType("uniqueidentifier");
-
                 b.Property<decimal>("Width")
                     .HasPrecision(18, 3)
                     .HasColumnType("decimal(18,3)");
 
                 b.HasKey("Id");
-
-                b.HasIndex("OrderId");
 
                 b.ToTable("Boards");
             });
@@ -58,9 +83,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("SmtOrders.Api.Domain.Component", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<Guid>("BoardId")
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Description")
@@ -72,8 +94,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 b.HasKey("Id");
-
-                b.HasIndex("BoardId");
 
                 b.ToTable("Components");
             });
@@ -96,36 +116,34 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Orders");
             });
 
-        modelBuilder.Entity("SmtOrders.Api.Domain.Board", b =>
+        modelBuilder.Entity("BoardComponents", b =>
             {
-                b.HasOne("SmtOrders.Api.Domain.Order", "Order")
-                    .WithMany("Boards")
-                    .HasForeignKey("OrderId")
-                    .OnDelete(DeleteBehavior.Restrict)
+                b.HasOne("SmtOrders.Api.Domain.Board", null)
+                    .WithMany()
+                    .HasForeignKey("BoardId")
+                    .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.Navigation("Order");
+                b.HasOne("SmtOrders.Api.Domain.Component", null)
+                    .WithMany()
+                    .HasForeignKey("ComponentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
-        modelBuilder.Entity("SmtOrders.Api.Domain.Component", b =>
+        modelBuilder.Entity("OrderBoards", b =>
             {
-                b.HasOne("SmtOrders.Api.Domain.Board", "Board")
-                    .WithMany("Components")
+                b.HasOne("SmtOrders.Api.Domain.Board", null)
+                    .WithMany()
                     .HasForeignKey("BoardId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
-                b.Navigation("Board");
-            });
-
-        modelBuilder.Entity("SmtOrders.Api.Domain.Board", b =>
-            {
-                b.Navigation("Components");
-            });
-
-        modelBuilder.Entity("SmtOrders.Api.Domain.Order", b =>
-            {
-                b.Navigation("Boards");
+                b.HasOne("SmtOrders.Api.Domain.Order", null)
+                    .WithMany()
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

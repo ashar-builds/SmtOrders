@@ -7,19 +7,22 @@ namespace SmtOrders.Api.Tests.Features.Boards;
 [TestClass]
 public sealed class BoardRequestValidationTests
 {
-    private static CreateBoardRequest Create(string description = "Board", string length = "10", string width = "5") => new()
+    private static readonly Guid[] OneComponent = [Guid.CreateVersion7()];
+
+    private static CreateBoardRequest Create(string description = "Board", string length = "10", string width = "5", IReadOnlyList<Guid>? componentIds = null) => new()
     {
-        OrderId = Guid.CreateVersion7(),
         Description = description,
         Length = ValidationAssert.Dec(length),
         Width = ValidationAssert.Dec(width),
+        ComponentIds = componentIds ?? OneComponent,
     };
 
-    private static UpdateBoardRequest Update(string description = "Board", string length = "10", string width = "5") => new()
+    private static UpdateBoardRequest Update(string description = "Board", string length = "10", string width = "5", IReadOnlyList<Guid>? componentIds = null) => new()
     {
         Description = description,
         Length = ValidationAssert.Dec(length),
         Width = ValidationAssert.Dec(width),
+        ComponentIds = componentIds ?? OneComponent,
     };
 
     [TestMethod]
@@ -59,6 +62,22 @@ public sealed class BoardRequestValidationTests
             ValidationAssert.InvalidMembers(Create(description: new string('a', DomainRules.DescriptionMaxLength + 1))).ToArray());
 
     [TestMethod]
+    public void CreateBoardRequest_NoComponents_IsInvalid() =>
+        CollectionAssert.AreEqual(
+            new[] { nameof(CreateBoardRequest.ComponentIds) },
+            ValidationAssert.InvalidMembers(Create(componentIds: [])).ToArray());
+
+    [TestMethod]
+    public void CreateBoardRequest_DuplicateComponents_IsInvalid()
+    {
+        var id = Guid.CreateVersion7();
+
+        CollectionAssert.AreEqual(
+            new[] { nameof(CreateBoardRequest.ComponentIds) },
+            ValidationAssert.InvalidMembers(Create(componentIds: [id, id])).ToArray());
+    }
+
+    [TestMethod]
     public void UpdateBoardRequest_Valid_HasNoErrors() =>
         Assert.IsEmpty(ValidationAssert.InvalidMembers(Update()));
 
@@ -85,4 +104,20 @@ public sealed class BoardRequestValidationTests
         CollectionAssert.AreEqual(
             new[] { nameof(UpdateBoardRequest.Description) },
             ValidationAssert.InvalidMembers(Update(description: new string('a', DomainRules.DescriptionMaxLength + 1))).ToArray());
+
+    [TestMethod]
+    public void UpdateBoardRequest_NoComponents_IsInvalid() =>
+        CollectionAssert.AreEqual(
+            new[] { nameof(UpdateBoardRequest.ComponentIds) },
+            ValidationAssert.InvalidMembers(Update(componentIds: [])).ToArray());
+
+    [TestMethod]
+    public void UpdateBoardRequest_DuplicateComponents_IsInvalid()
+    {
+        var id = Guid.CreateVersion7();
+
+        CollectionAssert.AreEqual(
+            new[] { nameof(UpdateBoardRequest.ComponentIds) },
+            ValidationAssert.InvalidMembers(Update(componentIds: [id, id])).ToArray());
+    }
 }

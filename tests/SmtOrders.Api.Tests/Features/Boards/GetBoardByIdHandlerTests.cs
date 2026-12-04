@@ -16,16 +16,13 @@ public sealed class GetBoardByIdHandlerTests(TestContext testContext)
     [TestMethod]
     public async Task HandleAsync_ExistingBoard_ReturnsBoardWithComponents()
     {
-        var orderId = Guid.CreateVersion7();
-        var board = TestData.NewBoard(orderId, "Main board");
-        board.Components.Add(TestData.NewComponent(board.Id, "Capacitor", 3));
+        var board = TestData.NewBoard("Main board", TestData.NewComponent("Capacitor", 3));
         repository.GetDetailsAsync(board.Id, CancellationToken).Returns(board);
 
         var result = await new GetBoardByIdHandler(repository).HandleAsync(board.Id, CancellationToken);
 
         var response = ResultAssert.Succeeded(result);
         Assert.AreEqual(board.Id, response.Id);
-        Assert.AreEqual(orderId, response.OrderId);
         Assert.AreEqual("Main board", response.Description);
         Assert.AreEqual(100.5m, response.Length);
         Assert.AreEqual(50.25m, response.Width);

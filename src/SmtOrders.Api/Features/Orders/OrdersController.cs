@@ -20,31 +20,32 @@ public sealed class OrdersController : ApiControllerBase
     /// <param name="id">The identifier of the order.</param>
     [HttpGet("{id:guid}")]
     [ProducesResponseType<OrderResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderResponse>> GetById(
         Guid id,
         [FromServices] GetOrderByIdHandler handler,
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(id, cancellationToken));
 
-    /// <summary>Creates an order.</summary>
+    /// <summary>Creates an order from existing boards.</summary>
     /// <param name="request">The data of the new order.</param>
     [HttpPost]
     [ProducesResponseType<IdResponse>(StatusCodes.Status201Created)]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ValidationProblemResponse]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IdResponse>> Create(
         CreateOrderRequest request,
         [FromServices] CreateOrderHandler handler,
         CancellationToken cancellationToken) =>
         ToCreated(await handler.HandleAsync(request, cancellationToken), nameof(GetById), created => new { id = created.Id });
 
-    /// <summary>Updates an order.</summary>
+    /// <summary>Updates an order and replaces the boards it includes.</summary>
     /// <param name="id">The identifier of the order.</param>
     /// <param name="request">The new data of the order.</param>
     [HttpPut("{id:guid}")]
     [ProducesResponseType<IdResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ValidationProblemResponse]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IdResponse>> Update(
         Guid id,
         UpdateOrderRequest request,
@@ -52,12 +53,11 @@ public sealed class OrdersController : ApiControllerBase
         CancellationToken cancellationToken) =>
         ToOk(await handler.HandleAsync(id, request, cancellationToken));
 
-    /// <summary>Deletes an order that has no boards.</summary>
+    /// <summary>Deletes an order. Its boards are released, not deleted.</summary>
     /// <param name="id">The identifier of the order.</param>
     [HttpDelete("{id:guid}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [NoContentResponse]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Delete(
         Guid id,
         [FromServices] DeleteOrderHandler handler,

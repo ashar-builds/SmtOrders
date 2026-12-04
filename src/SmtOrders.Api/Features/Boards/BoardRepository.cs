@@ -10,6 +10,10 @@ public sealed class BoardRepository(AppDbContext context) : Repository<Board>(co
         Set.Include(board => board.Components)
             .FirstOrDefaultAsync(board => board.Id == id, cancellationToken);
 
+    public Task<Board?> GetWithOrdersAsync(Guid id, CancellationToken cancellationToken) =>
+        Set.Include(board => board.Orders)
+            .FirstOrDefaultAsync(board => board.Id == id, cancellationToken);
+
     public Task<Board?> GetDetailsAsync(Guid id, CancellationToken cancellationToken) =>
         ReadOnlyWithComponents().FirstOrDefaultAsync(board => board.Id == id, cancellationToken);
 
@@ -19,7 +23,7 @@ public sealed class BoardRepository(AppDbContext context) : Repository<Board>(co
 
         if (orderId is not null)
         {
-            query = query.Where(board => board.OrderId == orderId);
+            query = query.Where(board => board.Orders.Any(order => order.Id == orderId));
         }
 
         return await query.ToListAsync(cancellationToken);
