@@ -1,0 +1,33 @@
+@inherits FormDialogBase<BoardFormModel, BoardResponse>
+@using SmtOrders.Contracts.Boards
+
+<BbDialog Open="Open" OpenChanged="OpenChanged">
+    <BbDialogContent>
+        <BbDialogHeader>
+            <BbDialogTitle>@(IsEdit ? "Edit board" : "New board")</BbDialogTitle>
+            <BbDialogDescription>Select the existing components the board uses. At least one is required.</BbDialogDescription>
+        </BbDialogHeader>
+        @if (EditContext is not null && Model is not null)
+        {
+            <EditForm EditContext="EditContext" OnSubmit="SubmitAsync" novalidate>
+                <div class="space-y-4 py-4">
+                    <ProblemAlert Error="Problem" />
+                    <BbFormFieldInput TValue="string" @bind-Value="Model.Description" Label="Description" Placeholder="Main control board" Required="true" />
+                    <div class="grid grid-cols-2 gap-4">
+                        <BbFormFieldNumericInput TValue="decimal" @bind-Value="Model.Length" Label="Length (mm)" Min="0m" DecimalPlaces="3" Required="true" />
+                        <BbFormFieldNumericInput TValue="decimal" @bind-Value="Model.Width" Label="Width (mm)" Min="0m" DecimalPlaces="3" Required="true" />
+                    </div>
+                    <BbFormFieldMultiSelect TValue="Guid" @bind-Values="Model.ComponentIds" Options="options" Label="Components"
+                                            Placeholder="Select components..." SearchPlaceholder="Search components..."
+                                            EmptyMessage="No components found. Create one first." PopoverWidth="w-[420px]" Required="true" />
+                </div>
+                <BbDialogFooter>
+                    <BbDialogClose>
+                        <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Outline">Cancel</BbButton>
+                    </BbDialogClose>
+                    <BbButton Type="ButtonType.Submit" Disabled="Saving">Save</BbButton>
+                </BbDialogFooter>
+            </EditForm>
+        }
+    </BbDialogContent>
+</BbDialog>

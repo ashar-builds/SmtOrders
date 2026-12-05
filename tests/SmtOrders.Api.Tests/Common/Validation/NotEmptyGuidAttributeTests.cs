@@ -1,5 +1,5 @@
-using SmtOrders.Api.Common.Validation;
 using SmtOrders.Api.Tests.Support;
+using SmtOrders.Contracts.Validation;
 
 namespace SmtOrders.Api.Tests.Common.Validation;
 

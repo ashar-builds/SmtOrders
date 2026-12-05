@@ -1,32 +1,11 @@
-using System.ComponentModel.DataAnnotations;
-using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Handlers;
-using SmtOrders.Api.Common.Results;
-using SmtOrders.Api.Common.Validation;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Components;
+using SmtOrders.Contracts.Boards;
+using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Boards;
-
-/// <summary>Payload for creating a board from existing components.</summary>
-public sealed record CreateBoardRequest
-{
-    /// <summary>The description of the board.</summary>
-    [Required, MaxLength(DomainRules.DescriptionMaxLength)]
-    public required string Description { get; init; }
-
-    /// <summary>The length of the board in millimetres.</summary>
-    [Dimension]
-    public required decimal Length { get; init; }
-
-    /// <summary>The width of the board in millimetres.</summary>
-    [Dimension]
-    public required decimal Width { get; init; }
-
-    /// <summary>The identifiers of the existing components the board uses. At least one, without duplicates.</summary>
-    [DistinctNonEmpty]
-    public required IReadOnlyList<Guid> ComponentIds { get; init; }
-}
 
 public sealed partial class CreateBoardHandler(
     IBoardRepository boards,

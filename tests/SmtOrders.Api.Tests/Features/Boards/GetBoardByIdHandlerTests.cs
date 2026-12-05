@@ -1,8 +1,9 @@
 using NSubstitute;
-using SmtOrders.Api.Common.Results;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Boards;
 using SmtOrders.Api.Tests.Support;
+using SmtOrders.Contracts.Boards;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Tests.Features.Boards;
 

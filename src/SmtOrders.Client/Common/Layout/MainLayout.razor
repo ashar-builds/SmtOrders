@@ -1,0 +1,57 @@
+@inherits LayoutComponentBase
+@inject ThemeService Theme
+
+<BbSidebarProvider>
+    <BbSidebar>
+        <BbSidebarHeader>
+            <div class="flex items-center gap-2 px-2 h-10">
+                <div class="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                    <LucideIcon Name="cpu" class="h-4 w-4" />
+                </div>
+                <span class="text-sm font-semibold">SMT Orders</span>
+            </div>
+        </BbSidebarHeader>
+        <BbSidebarContent>
+            <BbSidebarGroup>
+                <BbSidebarGroupLabel>Manage</BbSidebarGroupLabel>
+                <BbSidebarMenu>
+                    <BbSidebarMenuItem>
+                        <BbSidebarMenuButton Href="/orders">
+                            <LucideIcon Name="clipboard-list" class="h-4 w-4" />
+                            <span>Orders</span>
+                        </BbSidebarMenuButton>
+                    </BbSidebarMenuItem>
+                    <BbSidebarMenuItem>
+                        <BbSidebarMenuButton Href="/boards">
+                            <LucideIcon Name="circuit-board" class="h-4 w-4" />
+                            <span>Boards</span>
+                        </BbSidebarMenuButton>
+                    </BbSidebarMenuItem>
+                    <BbSidebarMenuItem>
+                        <BbSidebarMenuButton Href="/components">
+                            <LucideIcon Name="microchip" class="h-4 w-4" />
+                            <span>Components</span>
+                        </BbSidebarMenuButton>
+                    </BbSidebarMenuItem>
+                </BbSidebarMenu>
+            </BbSidebarGroup>
+        </BbSidebarContent>
+    </BbSidebar>
+    <BbSidebarInset>
+        <header class="flex items-center gap-2 px-4 py-3 border-b">
+            <BbSidebarTrigger />
+            <BbSeparator Orientation="SeparatorOrientation.Vertical" Class="h-4" />
+            <span class="text-sm text-muted-foreground">Order management</span>
+            <div class="ml-auto">
+                <BbDarkModeToggle Variant="ButtonVariant.Ghost" />
+            </div>
+        </header>
+        <main class="flex-1 p-6">
+            @Body
+        </main>
+    </BbSidebarInset>
+</BbSidebarProvider>
+
+<BbToastProvider />
+<BbDialogProvider />
+<BbPortalHost />

@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using NSubstitute;
 using SmtOrders.Api.Common.Controllers;
-using SmtOrders.Api.Common.Results;
 using SmtOrders.Api.Tests.Support;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Tests.Common.Controllers;
 

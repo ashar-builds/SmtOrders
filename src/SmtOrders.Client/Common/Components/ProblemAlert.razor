@@ -1,0 +1,48 @@
+@using SmtOrders.Client.Common.Results
+@using SmtOrders.Contracts.Results
+
+@if (Error is not null)
+{
+    <BbAlert Variant="AlertVariant.Danger" data-testid="problem-alert">
+        <Icon><LucideIcon Name="triangle-alert" Class="h-4 w-4" /></Icon>
+        <ChildContent>
+            <BbAlertTitle>@Heading</BbAlertTitle>
+            @if (Details.Count > 0)
+            {
+                <BbAlertDescription>
+                    <ul class="list-disc pl-5">
+                        @foreach (var detail in Details)
+                        {
+                            <li>@detail</li>
+                        }
+                    </ul>
+                </BbAlertDescription>
+            }
+        </ChildContent>
+        <Actions>
+            @if (OnRetry.HasDelegate)
+            {
+                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="OnRetry">
+                    <LucideIcon Name="refresh-cw" Class="h-4 w-4" /> Try again
+                </BbButton>
+            }
+        </Actions>
+    </BbAlert>
+}
+
+@code {
+    [Parameter]
+    public ResultError? Error { get; set; }
+
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+
+    private string Heading => Error is FieldValidationError ? "Check the highlighted fields." : Error!.Title;
+
+    private IReadOnlyList<string> Details => Error switch
+    {
+        ConflictError conflict => conflict.Reasons,
+        ValidationError validation => validation.Reasons,
+        _ => [],
+    };
+}

@@ -1,0 +1,20 @@
+using Refit;
+using SmtOrders.Contracts.Components;
+using SmtOrders.Contracts.Common;
+
+namespace SmtOrders.Client.Features.Components;
+
+public interface IComponentsApi
+{
+    [Get("/api/components")]
+    Task<IApiResponse<IReadOnlyList<ComponentResponse>>> GetComponentsAsync(CancellationToken cancellationToken);
+
+    [Post("/api/components")]
+    Task<IApiResponse<IdResponse>> CreateComponentAsync([Body] CreateComponentRequest request, CancellationToken cancellationToken);
+
+    [Put("/api/components/{id}")]
+    Task<IApiResponse<IdResponse>> UpdateComponentAsync(Guid id, [Body] UpdateComponentRequest request, CancellationToken cancellationToken);
+
+    [Delete("/api/components/{id}")]
+    Task<IApiResponse> DeleteComponentAsync(Guid id, CancellationToken cancellationToken);
+}

@@ -1,0 +1,47 @@
+@page "/boards"
+@inherits ListPageBase<BoardResponse>
+@using SmtOrders.Contracts.Boards
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-semibold">Boards</h1>
+            <p class="text-sm text-muted-foreground">Boards select components. A board in use by an order cannot be deleted.</p>
+        </div>
+        <BbButton OnClick="OpenCreate"><LucideIcon Name="plus" Class="h-4 w-4" /> New board</BbButton>
+    </div>
+
+    <AsyncListView TItem="BoardResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="RefreshAsync"
+                   EmptyTitle="No boards yet" EmptyDescription="Create a board by selecting existing components." EmptyIcon="circuit-board">
+        <BbDataTable TData="BoardResponse" Data="context" AriaLabel="Boards"
+                     SelectionMode="DataTableSelectionMode.Single" SelectedItems="selection" SelectedItemsChanged="OnSelectionChanged">
+            <Columns>
+                <BbDataTableColumn TData="BoardResponse" TValue="string" Property="@(b => b.Description)" Header="Description" Sortable="true" Filterable="true" />
+                <BbDataTableColumn TData="BoardResponse" TValue="decimal" Property="@(b => b.Length)" Header="Length (mm)" Sortable="true" />
+                <BbDataTableColumn TData="BoardResponse" TValue="decimal" Property="@(b => b.Width)" Header="Width (mm)" Sortable="true" />
+                <BbDataTableColumn TData="BoardResponse" TValue="int" Property="@(b => b.Components.Count)" Header="Components" Sortable="true" />
+                <BbDataTableColumn TData="BoardResponse" TValue="string" Property="@(b => string.Empty)" Header="Actions" Width="120px">
+                    <CellTemplate Context="board">
+                        <div class="flex gap-1">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {board.Description}")" OnClick="() => OpenEdit(board)">
+                                <LucideIcon Name="pencil" Class="h-4 w-4" />
+                            </BbButton>
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {board.Description}")" OnClick="() => OpenDelete(board)">
+                                <LucideIcon Name="trash-2" Class="h-4 w-4" />
+                            </BbButton>
+                        </div>
+                    </CellTemplate>
+                </BbDataTableColumn>
+            </Columns>
+        </BbDataTable>
+    </AsyncListView>
+
+    @if (selected is not null)
+    {
+        <BoardDetail Board="selected" />
+    }
+</div>
+
+<BoardFormDialog @bind-Open="formOpen" Item="editing" Saved="RefreshAsync" />
+
+<ConfirmDeleteDialog @bind-Open="deleteOpen" Title="@DeleteTitle" Description="The components are not deleted, only released from this board." OnConfirm="DeleteAsync" Deleted="RefreshAsync" />

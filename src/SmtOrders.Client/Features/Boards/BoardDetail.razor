@@ -1,0 +1,22 @@
+@using SmtOrders.Contracts.Boards
+
+<BbCard data-testid="board-detail">
+    <BbCardHeader>
+        <BbCardTitle>@Board.Description</BbCardTitle>
+        <BbCardDescription>@Board.Length.ToString("0.###") mm by @Board.Width.ToString("0.###") mm</BbCardDescription>
+    </BbCardHeader>
+    <BbCardContent>
+        <p class="mb-2 text-sm font-medium">Components (@Board.Components.Count)</p>
+        <ul class="list-disc space-y-1 pl-5 text-sm">
+            @foreach (var component in Board.Components)
+            {
+                <li>@component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span></li>
+            }
+        </ul>
+    </BbCardContent>
+</BbCard>
+
+@code {
+    [Parameter, EditorRequired]
+    public BoardResponse Board { get; set; } = default!;
+}

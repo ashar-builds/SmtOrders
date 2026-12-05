@@ -14,6 +14,7 @@ try
     builder.Services.AddPersistence(builder.Configuration);
     builder.Services.AddHandlers();
     builder.Services.AddApiServices();
+    builder.Services.AddClientCors(builder.Configuration);
 
     var app = builder.Build();
 

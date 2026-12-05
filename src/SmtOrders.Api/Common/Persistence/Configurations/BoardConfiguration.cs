@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmtOrders.Api.Domain;
+using SmtOrders.Contracts.Common;
 
 namespace SmtOrders.Api.Common.Persistence.Configurations;
 

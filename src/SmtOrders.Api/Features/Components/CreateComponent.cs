@@ -1,23 +1,10 @@
-using System.ComponentModel.DataAnnotations;
-using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Handlers;
-using SmtOrders.Api.Common.Results;
-using SmtOrders.Api.Common.Validation;
 using SmtOrders.Api.Domain;
+using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Components;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Components;
-
-/// <summary>Payload for creating a component. A component is created on its own and selected by boards afterwards.</summary>
-public sealed record CreateComponentRequest
-{
-    /// <summary>The description of the component.</summary>
-    [Required, MaxLength(DomainRules.DescriptionMaxLength)]
-    public required string Description { get; init; }
-
-    /// <summary>The quantity recorded for the component.</summary>
-    [Quantity]
-    public required int Quantity { get; init; }
-}
 
 public sealed partial class CreateComponentHandler(IComponentRepository repository, ILogger<CreateComponentHandler> logger) : IHandler
 {

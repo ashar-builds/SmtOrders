@@ -1,5 +1,5 @@
-using SmtOrders.Api.Common.Results;
 using SmtOrders.Api.Domain;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Boards;
 

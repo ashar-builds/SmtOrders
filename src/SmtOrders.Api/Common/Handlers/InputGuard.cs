@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using SmtOrders.Api.Common.Results;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Common.Handlers;
 

@@ -1,23 +1,10 @@
-using System.ComponentModel.DataAnnotations;
-using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Handlers;
-using SmtOrders.Api.Common.Results;
-using SmtOrders.Api.Common.Validation;
 using SmtOrders.Api.Domain;
+using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Components;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Components;
-
-/// <summary>Payload for updating a component. Which boards use it is decided by the boards, not here.</summary>
-public sealed record UpdateComponentRequest
-{
-    /// <summary>The new description of the component.</summary>
-    [Required, MaxLength(DomainRules.DescriptionMaxLength)]
-    public required string Description { get; init; }
-
-    /// <summary>The new number of this component placed on the board.</summary>
-    [Quantity]
-    public required int Quantity { get; init; }
-}
 
 public sealed partial class UpdateComponentHandler(IComponentRepository repository, ILogger<UpdateComponentHandler> logger) : IHandler
 {

@@ -1,0 +1,20 @@
+@inherits CancellableComponentBase
+@using SmtOrders.Contracts.Results
+
+<BbAlertDialog Open="Open" OpenChanged="OpenChanged">
+    <BbAlertDialogContent>
+        <BbAlertDialogHeader>
+            <BbAlertDialogTitle>@Title</BbAlertDialogTitle>
+            <BbAlertDialogDescription>@Description</BbAlertDialogDescription>
+        </BbAlertDialogHeader>
+        <ProblemAlert Error="problem" />
+        <BbAlertDialogFooter>
+            <BbAlertDialogCancel>
+                <BbButton Variant="ButtonVariant.Outline">Cancel</BbButton>
+            </BbAlertDialogCancel>
+            <BbButton Variant="ButtonVariant.Destructive" Disabled="deleting" OnClick="ConfirmAsync">
+                <LucideIcon Name="trash-2" Class="h-4 w-4" /> Delete
+            </BbButton>
+        </BbAlertDialogFooter>
+    </BbAlertDialogContent>
+</BbAlertDialog>

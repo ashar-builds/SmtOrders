@@ -1,5 +1,6 @@
 using SmtOrders.Api.Common.Handlers;
-using SmtOrders.Api.Common.Results;
+using SmtOrders.Contracts.Boards;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Boards;
 

@@ -4,3 +4,7 @@ logs/
 .vs/
 *.user
 TestResults/
+
+# Client build tools and generated assets
+tools/tailwind/
+src/SmtOrders.Client/wwwroot/css/app.css

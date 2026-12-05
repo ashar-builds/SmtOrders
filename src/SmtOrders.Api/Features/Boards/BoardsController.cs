@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Controllers;
-using SmtOrders.Api.Common.Validation;
+using SmtOrders.Contracts.Boards;
+using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Validation;
 
 namespace SmtOrders.Api.Features.Boards;
 

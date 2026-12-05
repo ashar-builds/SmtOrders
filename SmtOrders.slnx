@@ -1,8 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/SmtOrders.Api/SmtOrders.Api.csproj" />
+    <Project Path="src/SmtOrders.Client/SmtOrders.Client.csproj" />
+    <Project Path="src/SmtOrders.Contracts/SmtOrders.Contracts.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SmtOrders.Api.Tests/SmtOrders.Api.Tests.csproj" />
+    <Project Path="tests/SmtOrders.Client.Tests/SmtOrders.Client.Tests.csproj" />
   </Folder>
 </Solution>
