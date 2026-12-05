@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/logs/
+**/TestResults/
+.git/
+.vs/
+.vscode/
+tests/
+tools/tailwind/
+src/SmtOrders.Client/wwwroot/css/app.css
+src/SmtOrders.Client/wwwroot/appsettings.Development.json
+.env
+*.user
+Task_New_EN.pdf
+README.md
+requests.http

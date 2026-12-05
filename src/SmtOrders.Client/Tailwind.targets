@@ -52,6 +52,6 @@
     <Exec Command="&quot;$(TailwindCli)&quot; -i Styles/app.css -o wwwroot/css/app.css --minify" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
-  <Target Name="BuildTailwindOnRestore" DependsOnTargets="BuildTailwind" BeforeTargets="Restore" />
+  <Target Name="BuildTailwindOnRestore" DependsOnTargets="BuildTailwind" BeforeTargets="Restore" Condition="'$(SkipTailwind)' != 'true'" />
 
 </Project>

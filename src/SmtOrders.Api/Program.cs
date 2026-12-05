@@ -1,6 +1,7 @@
 using Serilog;
 using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Handlers;
+using SmtOrders.Api.Common.Health;
 using SmtOrders.Api.Common.Logging;
 using SmtOrders.Api.Common.Persistence;
 
@@ -15,6 +16,7 @@ try
     builder.Services.AddHandlers();
     builder.Services.AddApiServices();
     builder.Services.AddClientCors(builder.Configuration);
+    builder.Services.AddHealth();
 
     var app = builder.Build();
 
