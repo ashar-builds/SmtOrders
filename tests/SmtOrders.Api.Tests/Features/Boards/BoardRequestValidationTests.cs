@@ -1,6 +1,8 @@
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Boards;
 using SmtOrders.Api.Tests.Support;
+using SmtOrders.Contracts.Boards;
+using SmtOrders.Contracts.Common;
 
 namespace SmtOrders.Api.Tests.Features.Boards;
 

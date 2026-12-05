@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NSubstitute;
-using SmtOrders.Api.Common.Api;
-using SmtOrders.Api.Common.Results;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Components;
 using SmtOrders.Api.Tests.Support;
+using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Components;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Tests.Features.Components;
 

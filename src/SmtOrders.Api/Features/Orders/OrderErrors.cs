@@ -1,4 +1,4 @@
-using SmtOrders.Api.Common.Results;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Orders;
 

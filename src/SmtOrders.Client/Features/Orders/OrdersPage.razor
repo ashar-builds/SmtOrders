@@ -1,0 +1,46 @@
+@page "/orders"
+@inherits ListPageBase<OrderResponse>
+@using SmtOrders.Contracts.Orders
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-semibold">Orders</h1>
+            <p class="text-sm text-muted-foreground">Orders select boards. Deleting an order releases its boards, it never deletes them.</p>
+        </div>
+        <BbButton OnClick="OpenCreate"><LucideIcon Name="plus" Class="h-4 w-4" /> New order</BbButton>
+    </div>
+
+    <AsyncListView TItem="OrderResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="RefreshAsync"
+                   EmptyTitle="No orders yet" EmptyDescription="Create an order by selecting existing boards." EmptyIcon="clipboard-list">
+        <BbDataTable TData="OrderResponse" Data="context" AriaLabel="Orders"
+                     SelectionMode="DataTableSelectionMode.Single" SelectedItems="selection" SelectedItemsChanged="OnSelectionChanged">
+            <Columns>
+                <BbDataTableColumn TData="OrderResponse" TValue="string" Property="@(o => o.Description)" Header="Description" Sortable="true" Filterable="true" />
+                <BbDataTableColumn TData="OrderResponse" TValue="DateTime" Property="@(o => o.OrderDate.LocalDateTime)" Header="Order date" Format="g" Sortable="true" />
+                <BbDataTableColumn TData="OrderResponse" TValue="int" Property="@(o => o.Boards.Count)" Header="Boards" Sortable="true" />
+                <BbDataTableColumn TData="OrderResponse" TValue="string" Property="@(o => string.Empty)" Header="Actions" Width="120px">
+                    <CellTemplate Context="order">
+                        <div class="flex gap-1">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {order.Description}")" OnClick="() => OpenEdit(order)">
+                                <LucideIcon Name="pencil" Class="h-4 w-4" />
+                            </BbButton>
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {order.Description}")" OnClick="() => OpenDelete(order)">
+                                <LucideIcon Name="trash-2" Class="h-4 w-4" />
+                            </BbButton>
+                        </div>
+                    </CellTemplate>
+                </BbDataTableColumn>
+            </Columns>
+        </BbDataTable>
+    </AsyncListView>
+
+    @if (selected is not null)
+    {
+        <OrderDetail Order="selected" />
+    }
+</div>
+
+<OrderFormDialog @bind-Open="formOpen" Item="editing" Saved="RefreshAsync" />
+
+<ConfirmDeleteDialog @bind-Open="deleteOpen" Title="@DeleteTitle" Description="The boards are not deleted, only released from this order." OnConfirm="DeleteAsync" Deleted="RefreshAsync" />

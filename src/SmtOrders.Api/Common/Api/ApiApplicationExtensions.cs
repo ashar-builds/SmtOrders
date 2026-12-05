@@ -8,6 +8,7 @@ public static class ApiApplicationExtensions
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
         app.UseSerilogRequestLogging();
+        app.UseCors(CorsServiceCollectionExtensions.PolicyName);
         app.UseExceptionHandler();
         app.UseStatusCodePages();
 

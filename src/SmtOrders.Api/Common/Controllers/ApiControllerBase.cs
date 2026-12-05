@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using SmtOrders.Api.Common.Results;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Common.Controllers;
 

@@ -1,8 +1,8 @@
-# SMT Order Management API
+# SMT Order Management
 
-A platform-independent .NET 11 Web API for managing orders in an SMT (Surface-Mount Technology) manufacturing environment. It supports full CRUD for **Orders**, **Boards** and **Components**. An order includes one or more boards, and a board uses one or more components. Boards and components are reusable: the same board can be in several orders and the same component on several boards.
+A platform-independent .NET 11 Web API, with a Blazor WebAssembly client, for managing orders in an SMT (Surface-Mount Technology) manufacturing environment. It supports full CRUD for **Orders**, **Boards** and **Components**. An order includes one or more boards, and a board uses one or more components. Boards and components are reusable: the same board can be in several orders and the same component on several boards.
 
-Phase 1 (this repository) is the backend. Phase 2 adds a Blazor WebAssembly UI built with Blazor Blueprint.
+Phase 1 is the backend API (`src/SmtOrders.Api`). Phase 2 is the Blazor WebAssembly UI (`src/SmtOrders.Client`), built with Blazor Blueprint and calling the API through Refit. Both share the request and response records through `src/SmtOrders.Contracts`. The client is described under [Phase 2: the Blazor client](#phase-2-the-blazor-client).
 
 ## How the assignment requirements are met
 
@@ -10,11 +10,11 @@ Phase 1 (this repository) is the backend. Phase 2 adds a Blazor WebAssembly UI b
 |---|---|
 | CRUD for Orders, Boards, Components | `src/SmtOrders.Api/Features/{Orders,Boards,Components}`: five use cases each (create, get by id, list, update, delete) |
 | Order → Boards → Components, with the requested attributes | `Domain/Order.cs`, `Board.cs`, `Component.cs`, linked through two link tables as the brief allows ("reference lists") |
-| JSON serialization | System.Text.Json, strict settings in `Common/Api/ApiServiceCollectionExtensions.cs` |
+| JSON serialization | System.Text.Json, strict settings in `ApiJson` (`src/SmtOrders.Contracts/Common/ApiJson.cs`), used by the API and the client |
 | Persistence | SQL Server through EF Core, with migrations in `Migrations/` |
 | Logging with a common framework | Serilog (console and daily rolling file), request logging, handler logs for every create, update and delete |
 | SOLID, DRY, design patterns | Repository, Result (C# 15 union), Options, Vertical Slice, Dependency Injection. See [Patterns](#patterns-and-principles) |
-| Unit tests | 366 MSTest tests, see [Testing](#testing) |
+| Unit tests | 566 MSTest tests (397 for the API, 169 for the client), see [Testing](#testing) |
 | Classes and architecture outline | [Architecture](#architecture) below |
 
 ## Technology
@@ -25,7 +25,10 @@ Phase 1 (this repository) is the backend. Phase 2 adds a Blazor WebAssembly UI b
 | API | ASP.NET Core controllers, OpenAPI document, Scalar reference UI |
 | Data | EF Core 11, SQL Server (LocalDB in development) |
 | Logging | Serilog |
-| Tests | MSTest, NSubstitute, EF Core SQLite in-memory, `WebApplicationFactory`, coverlet |
+| Shared contracts | `SmtOrders.Contracts`: request and response records, validation attributes, `Result<T>`, `ApiJson` |
+| Client | Blazor WebAssembly (.NET 11), Blazor Blueprint components and Lucide icons, Tailwind CSS (standalone CLI, no Node) |
+| Client HTTP | Refit with generated clients and a source-generated JSON context |
+| Tests | MSTest, NSubstitute, EF Core SQLite in-memory, `WebApplicationFactory`, bUnit, coverlet |
 
 ## How you build an order
 
@@ -41,29 +44,34 @@ Updating a board or an order **replaces** its selection: the ids you send are th
 
 ### Vertical slices
 
-Code is organised by feature, not by technical layer. Each use case is one file holding its request record and its handler. Each resource has one controller. Shared plumbing lives in `Common`.
+Code is organised by feature, not by technical layer. Each use case is one file holding its handler, and its request record lives in the contracts project. Each resource has one controller. Shared plumbing lives in `Common`.
 
 ```
 src/SmtOrders.Api
 ├── Program.cs                      thin composition root
 ├── Domain/                         Order, Board, Component, IEntity, DomainRules
 ├── Common/
-│   ├── Api/                        JSON, OpenAPI, ProblemDetails, IdResponse
+│   ├── Api/                        OpenAPI, ProblemDetails, CORS policy
 │   ├── Controllers/                ApiControllerBase, problem response attributes
 │   ├── Handlers/                   IHandler marker, assembly-scan registration, Selection
 │   ├── Logging/                    Serilog setup
 │   ├── Middleware/                 GlobalExceptionHandler
-│   ├── Options/                    DatabaseOptions
-│   ├── Persistence/                AppDbContext, entity configurations, generic repository
-│   ├── Results/                    Result<T> union, ResultError hierarchy, Unit
-│   └── Validation/                 [Dimension], [Quantity], [DistinctNonEmpty]
+│   ├── Options/                    DatabaseOptions, AllowedOriginsOptions
+│   └── Persistence/                AppDbContext, entity configurations, generic repository
 ├── Features/
 │   ├── Orders/                     CreateOrder, GetOrderById, GetOrders, UpdateOrder, DeleteOrder,
-│   │                               OrdersController, OrderRepository, OrderResponse, OrderErrors
+│   │                               OrdersController, OrderRepository, OrderMapping, OrderErrors
 │   ├── Boards/                     same shape
 │   └── Components/                 same shape
 └── Migrations/
+src/SmtOrders.Contracts             shared by the API and the client
+├── Orders|Boards|Components/       request and response records
+├── Common/                         IdResponse, ApiProblem, ApiJson, DomainRules
+├── Validation/                     [Dimension], [Quantity], [DistinctNonEmpty], [NotEmptyGuid]
+└── Results/                        Result<T> union, ResultError hierarchy, Unit
+src/SmtOrders.Client                the Blazor WebAssembly UI (see Phase 2)
 tests/SmtOrders.Api.Tests           mirrors the source tree, plus Http/ and Support/
+tests/SmtOrders.Client.Tests        bUnit and handler tests for the client
 ```
 
 ### Domain model
@@ -242,7 +250,9 @@ sequenceDiagram
 
 ## API
 
-Base URL in development: `http://localhost:5070`. Reference UI at `/scalar`, OpenAPI document at `/openapi/v1.json` (development only).
+Base URL in development: `https://localhost:5070`. Reference UI at `/scalar`, OpenAPI document at `/openapi/v1.json` (development only).
+
+**CORS.** The browser client runs on its own origin, so the API allows the origins listed under `Cors:AllowedOrigins` (methods GET, POST, PUT and DELETE, header `Content-Type`, and the `Location` header is exposed). Each entry must be an origin only (`http://localhost:5080`, no path or trailing slash). `appsettings.Development.json` allows `http://localhost:5080`. `appsettings.json` has an empty list, so a non-development host fails at startup until you list the origin of your client.
 
 | Method | Route | Success | Errors |
 |---|---|---|---|
@@ -284,7 +294,7 @@ Prerequisites: the .NET 11 SDK and SQL Server (the default connection string tar
 dotnet run --project src/SmtOrders.Api
 ```
 
-Then open `http://localhost:5070/scalar`.
+Then open `https://localhost:5070/scalar`.
 
 **In Development the database is migrated automatically.** On startup the app applies any pending migrations (and logs `Applying N pending migrations` or `The database schema is up to date`). If a migration fails, startup fails. This only happens when the environment is `Development`, and it can be switched off with `Database:MigrateOnStartup` set to `false`. In every other environment nothing is migrated automatically, so run the migrations yourself:
 
@@ -299,6 +309,16 @@ To use another SQL Server, change `Database:ConnectionString` in `src/SmtOrders.
 
 Logs go to the console and to `logs/smt-orders-<date>.log` (14 days kept). Levels and sinks are configured under `Serilog` in `appsettings.json`.
 
+### Running the client
+
+```powershell
+dotnet run --project src/SmtOrders.Client
+```
+
+The client serves on `http://localhost:5080` and calls the API at `Api:BaseAddress` in `src/SmtOrders.Client/wwwroot/appsettings.json` (default `https://localhost:5070`). Start the API first. To point the client somewhere else, add `wwwroot/appsettings.Development.json` with `{ "Api": { "BaseAddress": "http://localhost:5071" } }` (and add that origin of the client to the API's `Cors:AllowedOrigins` if you changed the client port too).
+
+The first build downloads the Tailwind CSS standalone CLI (pinned version, SHA-256 verified) into `tools/tailwind/`, which is git-ignored. It needs internet access once, and it regenerates `wwwroot/css/app.css` on every build, so neither is committed.
+
 ### Upgrading an existing database
 
 Earlier builds stored a parent id on each board and component (one parent only). The `ReusableBoardsAndComponents` migration creates the two link tables, copies every existing relationship into them, and only then drops the old columns, so no relationship is lost. It cannot be reverted, because a board in several orders cannot be stored in the old single column.
@@ -310,7 +330,7 @@ dotnet test
 dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
 ```
 
-366 tests, all running without SQL Server or Docker:
+566 tests (397 API, 169 client), all running without SQL Server, Docker or a browser:
 
 | Kind | What it covers |
 |---|---|
@@ -320,9 +340,12 @@ dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
 | Domain and validation tests | Selection replacement on the entities, and every create and update request at and beyond each limit, including empty and duplicate id lists |
 | Input validation tests | `InputGuard`, `[NotEmptyGuid]`, `[DistinctNonEmpty]`, and every handler rejecting null, empty-id and invalid arguments without touching a repository |
 | Infrastructure tests | `Result`, response mapping, `GlobalExceptionHandler`, options validation, handler registration, id lookup, and the automatic migration (environment and switch rules, plus the migrator itself on SQLite with a test-only migration) |
-| HTTP tests | The real pipeline through `WebApplicationFactory`: routing, strict JSON, empty ids in routes, filters and selections, 400/404/405/409/415/500 responses, selecting existing parts, shared boards and components, the in-use chain across all three levels, and the OpenAPI document |
+| HTTP tests | The real pipeline through `WebApplicationFactory`: routing, strict JSON, empty ids in routes, filters and selections, 400/404/405/409/415/500 responses, selecting existing parts, shared boards and components, the in-use chain across all three levels, the OpenAPI document, and CORS (preflight, blocked origins, exposed `Location`, headers on error responses) |
+| Contract tests | `ApiJson` strictness, and the real 400, 404 and 409 bodies read as `ApiProblem` |
 
-Production code line coverage is about 99% (generated migrations and generated OpenAPI support excluded). The remaining lines are the host's fatal-startup path in `Program` and one `DbSet` getter.
+API production line coverage is 99.2% (generated migrations and generated OpenAPI support excluded; the remaining lines are the host's fatal-startup path in `Program` and one `DbSet` getter) and the contracts project is at 100%. The hand-written client code is at 98.0%, excluding the source-generated JSON code and the WebAssembly entry point `Program.cs`; the remaining lines are `return` statements after cancellation and one table-cell lambda.
+
+The client tests (169) are listed under [Phase 2](#phase-2-the-blazor-client).
 
 The tests use SQLite because it enforces foreign keys like SQL Server does. The SQL Server specifics (the exact delete actions, the data-preserving migration, and the automatic migration on an empty database) were checked against LocalDB directly.
 
@@ -339,6 +362,62 @@ The tests use SQLite because it enforces foreign keys like SQL Server does. The 
 - **C# 15 unions for the Result type**: `union Result<T>(T, ResultError)` needs no extra package or language-version setting on .NET 11. A union is a struct and boxes value-type cases, which is acceptable here because results carry reference types. The type is isolated in `Common/Results`.
 - **Concurrency**: the in-use checks and the foreign keys protect against orphans. A race between two requests, for example selecting a board while it is being deleted, can surface as a generic 500 from the database constraint rather than a 404 or 409.
 
-## Phase 2
+## Phase 2: the Blazor client
 
-A Blazor WebAssembly client using Blazor Blueprint. It will need CORS on the API and a shared contracts project for the request and response records, to be extracted from the slices when the UI work starts.
+`src/SmtOrders.Client` is a standalone Blazor WebAssembly app with a sidebar shell and one page per resource: **Orders**, **Boards** and **Components**. Each page has a searchable, sortable table, a centered dialog to create or edit, and a confirmation dialog to delete. Selecting an order or board row shows its full tree below the table. Creating a board is a multi-select of existing components, and creating an order is a multi-select of existing boards, which mirrors the API.
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser (WebAssembly)"]
+        Page["Page (Razor)"] --> Handler["Handler (one per use case)"]
+        Handler --> Refit["Refit client (generated)"]
+        Refit --> Mapper["ApiResponseMapper"]
+        Mapper --> Handler
+    end
+    Contracts["SmtOrders.Contracts<br/>records, validation, Result, ApiJson"]
+    Page -. uses .-> Contracts
+    Refit -. uses .-> Contracts
+    Refit -- "HTTP + JSON (CORS)" --> Api["SmtOrders.Api"]
+    Api -. uses .-> Contracts
+```
+
+### Structure (the same conventions as the API)
+
+```
+src/SmtOrders.Client
+├── Program.cs                      composition root
+├── Common/
+│   ├── Api/                        ApiOptions wiring, Refit registration, ClientJsonContext, ApiResponseMapper
+│   ├── Components/                 ProblemAlert, AsyncListView, ConfirmDeleteDialog, ListPageBase, FormDialogBase
+│   ├── Forms/                      RequestValidation, FormSubmitter
+│   ├── Handlers/                   IHandler marker, assembly-scan registration, result logging
+│   ├── Layout/                     MainLayout (sidebar shell)
+│   ├── Options/                    ApiOptions
+│   └── Results/                    FieldValidationError, UnavailableError, UnexpectedError
+├── Features/
+│   ├── Orders/                     IOrdersApi, Get/Create/Update/Delete handlers, OrdersPage, OrderFormDialog, OrderDetail
+│   ├── Boards/                     same shape
+│   └── Components/                 same shape
+├── Styles/app.css                  Tailwind input
+└── wwwroot/                        index.html, appsettings.json
+```
+
+- **Vertical slices.** Each feature owns its Refit interface, its handlers, its page and its dialog. Pages only render and call handlers.
+- **Result everywhere.** Handlers return the same `Result<T>` union as the API. `ApiResponseMapper` is the single place that turns an HTTP outcome into a value or a `ResultError`: 400 with field errors, 400 with reasons, 404, 409 with reasons, an unreachable server, and anything else. It switches on the status code because Refit reports every problem+json response as the same exception type.
+- **One set of rules.** Forms validate the request with the very attributes from the contracts project (`Validator`), then show the messages next to the fields, so the client and the API cannot disagree. A field error that only the API can detect is shown the same way. The browser's own `required` validation is switched off (`novalidate`) so these messages are the ones users see.
+- **One JSON configuration.** `ApiJson` is applied by both sides, and the client registers a source-generated `JsonSerializerContext` (trim safe) whose output is tested to be byte-identical to the reflection-based settings.
+- **Options pattern.** `Api:BaseAddress` is validated at startup (`IAsyncStartupValidator`); a missing or malformed address stops the app before any page renders.
+- **Cancellation.** Pages and dialogs cancel their in-flight requests when they are disposed.
+
+### Client tests
+
+| Kind | What it covers |
+|---|---|
+| Response mapper | Every outcome through real Refit clients over an in-memory server: success, empty and malformed bodies, 204, 400 (fields, reasons, no body), 404, 409, other statuses, transport failure |
+| Handlers | All twelve use cases: request route, method and camelCase body, success, each failure, warnings logged only on failure, cancellation |
+| JSON and options | Every contract type through the generated context against the reflection settings, strictness, `ApiOptions` validation, registration of every handler |
+| Forms | `RequestValidation`, `FormSubmitter` (client rules, model rules, server field errors, clearing), and the form models, including the order date as a local date-time and offset |
+| Pages and dialogs (bUnit) | Orders, Boards, Components: loading, empty and error states with retry, create, edit and delete flows, validation messages, 404 and 409 reasons, multi-select options, detail trees, cancellation on disposal |
+| Shared components | `ProblemAlert`, `AsyncListView`, `ConfirmDeleteDialog`, `MainLayout`, redirect and not-found pages |
+
+The same flows were also run in Microsoft Edge against the real API (create all three levels, the detail trees, form validation, the 409 on an in-use component, deletes, the unreachable-API state, dark mode), including against a trimmed Release publish.

@@ -1,0 +1,39 @@
+@using SmtOrders.Contracts.Components
+@page "/components"
+@inherits ListPageBase<ComponentResponse>
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-semibold">Components</h1>
+            <p class="text-sm text-muted-foreground">Parts that boards select. A component in use by a board cannot be deleted.</p>
+        </div>
+        <BbButton OnClick="OpenCreate"><LucideIcon Name="plus" Class="h-4 w-4" /> New component</BbButton>
+    </div>
+
+    <AsyncListView TItem="ComponentResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="ReloadAsync"
+                   EmptyTitle="No components yet" EmptyDescription="Create a component, then select it when you create a board." EmptyIcon="microchip">
+        <BbDataTable TData="ComponentResponse" Data="context" AriaLabel="Components">
+            <Columns>
+                <BbDataTableColumn TData="ComponentResponse" TValue="string" Property="@(c => c.Description)" Header="Description" Sortable="true" Filterable="true" />
+                <BbDataTableColumn TData="ComponentResponse" TValue="int" Property="@(c => c.Quantity)" Header="Quantity" Sortable="true" />
+                <BbDataTableColumn TData="ComponentResponse" TValue="string" Property="@(c => string.Empty)" Header="Actions" Width="120px">
+                    <CellTemplate Context="component">
+                        <div class="flex gap-1">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {component.Description}")" OnClick="() => OpenEdit(component)">
+                                <LucideIcon Name="pencil" Class="h-4 w-4" />
+                            </BbButton>
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {component.Description}")" OnClick="() => OpenDelete(component)">
+                                <LucideIcon Name="trash-2" Class="h-4 w-4" />
+                            </BbButton>
+                        </div>
+                    </CellTemplate>
+                </BbDataTableColumn>
+            </Columns>
+        </BbDataTable>
+    </AsyncListView>
+</div>
+
+<ComponentFormDialog @bind-Open="formOpen" Item="editing" Saved="ReloadAsync" />
+
+<ConfirmDeleteDialog @bind-Open="deleteOpen" Title="@DeleteTitle" Description="This cannot be undone." OnConfirm="DeleteAsync" Deleted="ReloadAsync" />

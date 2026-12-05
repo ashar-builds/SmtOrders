@@ -4,6 +4,7 @@ using NSubstitute;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Components;
 using SmtOrders.Api.Tests.Support;
+using SmtOrders.Contracts.Components;
 
 namespace SmtOrders.Api.Tests.Features.Components;
 

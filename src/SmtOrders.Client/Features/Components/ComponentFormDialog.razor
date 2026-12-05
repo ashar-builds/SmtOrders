@@ -1,0 +1,27 @@
+@inherits FormDialogBase<ComponentFormModel, ComponentResponse>
+@using SmtOrders.Contracts.Components
+
+<BbDialog Open="Open" OpenChanged="OpenChanged">
+    <BbDialogContent>
+        <BbDialogHeader>
+            <BbDialogTitle>@(IsEdit ? "Edit component" : "New component")</BbDialogTitle>
+            <BbDialogDescription>A component is created on its own. Boards select it afterwards.</BbDialogDescription>
+        </BbDialogHeader>
+        @if (EditContext is not null && Model is not null)
+        {
+            <EditForm EditContext="EditContext" OnSubmit="SubmitAsync" novalidate>
+                <div class="space-y-4 py-4">
+                    <ProblemAlert Error="Problem" />
+                    <BbFormFieldInput TValue="string" @bind-Value="Model.Description" Label="Description" Placeholder="Resistor 10k 0603" Required="true" />
+                    <BbFormFieldNumericInput TValue="int" @bind-Value="Model.Quantity" Label="Quantity" Min="1" Required="true" />
+                </div>
+                <BbDialogFooter>
+                    <BbDialogClose>
+                        <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Outline">Cancel</BbButton>
+                    </BbDialogClose>
+                    <BbButton Type="ButtonType.Submit" Disabled="Saving">Save</BbButton>
+                </BbDialogFooter>
+            </EditForm>
+        }
+    </BbDialogContent>
+</BbDialog>

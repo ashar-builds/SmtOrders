@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:5070
+@baseUrl = https://localhost:5070
 @unknownId = 00000000-0000-7000-8000-000000000000
 
 ### Create component C1 (201 with Location header and { "id": ... }). A component asks for no board

@@ -1,0 +1,30 @@
+@inherits FormDialogBase<OrderFormModel, OrderResponse>
+@using SmtOrders.Contracts.Orders
+
+<BbDialog Open="Open" OpenChanged="OpenChanged">
+    <BbDialogContent>
+        <BbDialogHeader>
+            <BbDialogTitle>@(IsEdit ? "Edit order" : "New order")</BbDialogTitle>
+            <BbDialogDescription>Select the existing boards the order contains. At least one is required.</BbDialogDescription>
+        </BbDialogHeader>
+        @if (EditContext is not null && Model is not null)
+        {
+            <EditForm EditContext="EditContext" OnSubmit="SubmitAsync" novalidate>
+                <div class="space-y-4 py-4">
+                    <ProblemAlert Error="Problem" />
+                    <BbFormFieldInput TValue="string" @bind-Value="Model.Description" Label="Description" Placeholder="Batch 42 for line 3" Required="true" />
+                    <BbFormFieldDateTimePicker @bind-Value="Model.OrderDate" Label="Order date" TimeFormat="TimeFormat.Hour24" Placeholder="Pick a date and time..." Required="true" />
+                    <BbFormFieldMultiSelect TValue="Guid" @bind-Values="Model.BoardIds" Options="options" Label="Boards"
+                                            Placeholder="Select boards..." SearchPlaceholder="Search boards..."
+                                            EmptyMessage="No boards found. Create one first." PopoverWidth="w-[420px]" Required="true" />
+                </div>
+                <BbDialogFooter>
+                    <BbDialogClose>
+                        <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Outline">Cancel</BbButton>
+                    </BbDialogClose>
+                    <BbButton Type="ButtonType.Submit" Disabled="Saving">Save</BbButton>
+                </BbDialogFooter>
+            </EditForm>
+        }
+    </BbDialogContent>
+</BbDialog>

@@ -1,0 +1,31 @@
+@using SmtOrders.Contracts.Orders
+
+<BbCard data-testid="order-detail">
+    <BbCardHeader>
+        <BbCardTitle>@Order.Description</BbCardTitle>
+        <BbCardDescription>Placed @Order.OrderDate.LocalDateTime.ToString("g")</BbCardDescription>
+    </BbCardHeader>
+    <BbCardContent>
+        <p class="mb-2 text-sm font-medium">Boards (@Order.Boards.Count)</p>
+        <ul class="space-y-3 text-sm">
+            @foreach (var board in Order.Boards)
+            {
+                <li>
+                    <span class="font-medium">@board.Description</span>
+                    <span class="text-muted-foreground">@board.Length.ToString("0.###") mm by @board.Width.ToString("0.###") mm</span>
+                    <ul class="mt-1 list-disc pl-5">
+                        @foreach (var component in board.Components)
+                        {
+                            <li>@component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span></li>
+                        }
+                    </ul>
+                </li>
+            }
+        </ul>
+    </BbCardContent>
+</BbCard>
+
+@code {
+    [Parameter, EditorRequired]
+    public OrderResponse Order { get; set; } = default!;
+}

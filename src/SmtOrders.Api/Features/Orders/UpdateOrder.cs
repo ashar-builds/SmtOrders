@@ -1,27 +1,11 @@
-using System.ComponentModel.DataAnnotations;
-using SmtOrders.Api.Common.Api;
 using SmtOrders.Api.Common.Handlers;
-using SmtOrders.Api.Common.Results;
-using SmtOrders.Api.Common.Validation;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Boards;
+using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Orders;
+using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Orders;
-
-/// <summary>Payload for updating an order. The board selection is replaced as a whole.</summary>
-public sealed record UpdateOrderRequest
-{
-    /// <summary>The new description of the order.</summary>
-    [Required, MaxLength(DomainRules.DescriptionMaxLength)]
-    public required string Description { get; init; }
-
-    /// <summary>The new date and time at which the order was placed.</summary>
-    public required DateTimeOffset OrderDate { get; init; }
-
-    /// <summary>The identifiers of the boards the order includes from now on. Boards left out are released.</summary>
-    [DistinctNonEmpty]
-    public required IReadOnlyList<Guid> BoardIds { get; init; }
-}
 
 public sealed partial class UpdateOrderHandler(
     IOrderRepository orders,
