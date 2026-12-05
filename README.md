@@ -14,7 +14,7 @@ Phase 1 is the backend API (`src/SmtOrders.Api`). Phase 2 is the Blazor WebAssem
 | Persistence | SQL Server through EF Core, with migrations in `Migrations/` |
 | Logging with a common framework | Serilog (console and daily rolling file), request logging, handler logs for every create, update and delete |
 | SOLID, DRY, design patterns | Repository, Result (C# 15 union), Options, Vertical Slice, Dependency Injection. See [Patterns](#patterns-and-principles) |
-| Unit tests | 566 MSTest tests (397 for the API, 169 for the client), see [Testing](#testing) |
+| Unit tests | 581 MSTest tests (412 for the API, 169 for the client), see [Testing](#testing) |
 | Classes and architecture outline | [Architecture](#architecture) below |
 
 ## Technology
@@ -28,6 +28,7 @@ Phase 1 is the backend API (`src/SmtOrders.Api`). Phase 2 is the Blazor WebAssem
 | Shared contracts | `SmtOrders.Contracts`: request and response records, validation attributes, `Result<T>`, `ApiJson` |
 | Client | Blazor WebAssembly (.NET 11), Blazor Blueprint components and Lucide icons, Tailwind CSS (standalone CLI, no Node) |
 | Client HTTP | Refit with generated clients and a source-generated JSON context |
+| Containers | Docker: one multi-stage `Dockerfile` (targets `api`, `web`, `migrate`), `docker-compose.yml`, nginx for the client, SQL Server 2022 for the data |
 | Tests | MSTest, NSubstitute, EF Core SQLite in-memory, `WebApplicationFactory`, bUnit, coverlet |
 
 ## How you build an order
@@ -272,6 +273,8 @@ Base URL in development: `https://localhost:5070`. Reference UI at `/scalar`, Op
 | PUT | `/api/components/{id}` | 200 | 400, 404 |
 | DELETE | `/api/components/{id}` | 204 | 404, **409 while any board uses it** |
 
+Operational endpoints (not part of the OpenAPI document): `GET /health/live` is 200 while the process runs, and `GET /health/ready` is 200 only while the database can be reached (503 otherwise). Both return just `Healthy` or `Unhealthy`, never connection details, and are logged at Debug level so probes do not flood the request log.
+
 Rules worth knowing:
 
 - **In use means protected.** A board that is in any order, or a component that is on any board, cannot be deleted. The 409 lists every order or board that uses it. Deleting an order or a board is always allowed and only removes its links, so cleaning up goes order, then boards, then components.
@@ -319,6 +322,62 @@ The client serves on `http://localhost:5080` and calls the API at `Api:BaseAddre
 
 The first build downloads the Tailwind CSS standalone CLI (pinned version, SHA-256 verified) into `tools/tailwind/`, which is git-ignored. It needs internet access once, and it regenerates `wwwroot/css/app.css` on every build, so neither is committed.
 
+### Running with Docker
+
+The whole solution (database, schema, API and client) runs in containers:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build
+```
+
+Edit `.env` first and set `MSSQL_SA_PASSWORD` (SQL Server rejects weak passwords, and avoid `;` and `=` in it because it is placed inside a connection string). Then open `http://localhost:3080`. The API is on `http://localhost:3081` (health at `/health/ready`).
+
+| Service | Image target | What it does |
+|---|---|---|
+| `db` | `mssql/server:2022-latest` | SQL Server with the named volume `sqldata`; healthy when it answers a query |
+| `migrate` | `--target migrate` | Runs the EF Core migrations bundle once and exits. The API starts only after it succeeds |
+| `api` | `--target api` | ASP.NET Core on port 8080 inside the container, as the non-root `app` user |
+| `web` | `--target web` | nginx serving the published WebAssembly client on port 8080, as a non-root user |
+
+Settings, all in `.env` (every one except the password has a default):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MSSQL_SA_PASSWORD` | (required) | SA password, also used in the connection strings of `migrate` and `api` |
+| `WEB_PORT`, `API_PORT` | `3080`, `3081` | Host ports. The defaults avoid the range 8054 to 8253 that Windows often reserves for Hyper-V, which makes `8080` and `8081` fail to bind there |
+| `WEB_URL` | `http://localhost:<WEB_PORT>` | The browser origin of the client; becomes `Cors__AllowedOrigins__0` on the API |
+| `API_URL` | `http://localhost:<API_PORT>` | The address the browser uses for the API; written into the client's `appsettings.json` at start |
+| `ASPNETCORE_ENVIRONMENT` | `Production` | Set to `Development` to get Scalar and the OpenAPI document in the container |
+
+Useful commands:
+
+```powershell
+docker compose logs -f api          # follow one service
+docker compose down                 # stop, keep the data
+docker compose down -v              # stop and delete the database volume
+docker build --target api -t smt-orders-api .
+docker build --target web -t smt-orders-web .
+docker build --target migrate -t smt-orders-migrate .
+```
+
+On Windows use PowerShell or CMD for the compose commands. From Git Bash, Compose's build step can fail with `additional privileges requested`.
+
+**How the pieces fit.** The browser loads the client from `web` and calls the API on its own origin, so it is a cross-origin request and the API must list the client's origin (`Cors__AllowedOrigins__0`). The client image is built once and contains no address: when the `web` container starts it writes `appsettings.json` from `API_BASE_ADDRESS` and refuses to start if that is missing or not an http(s) address. It also deletes the pre-compressed copies of that file so nginx cannot serve a stale address.
+
+**Migrations.** The API only migrates by itself in Development, as before. In containers the schema is created by the `migrate` target, a self-contained `efbundle` that reads `Database__ConnectionString`, creates the database if needed, applies pending migrations, and is safe to run again. It exits non-zero if it fails, which stops compose from starting the API.
+
+**Running it in the cloud.** The images contain no environment-specific values, so the same three images run anywhere that runs containers. The steps are the same on every provider:
+
+1. Build and push the images: `docker build --target api|web|migrate -t <registry>/smt-orders-<name>:<tag> .`, then `docker push`.
+2. Provide a SQL Server, for example Azure SQL, and put its connection string in `Database__ConnectionString` (prefer a dedicated login or managed identity over `sa`, and keep it in the platform's secret store).
+3. Run the `migrate` image as a one-off job before each release, with the same `Database__ConnectionString`.
+4. Run `api` with `Database__ConnectionString` and `Cors__AllowedOrigins__0` set to the public URL of the client. Use `/health/live` for the liveness probe and `/health/ready` for the readiness probe, port 8080.
+5. Run `web` with `API_BASE_ADDRESS` set to the public URL of the API. Probe `/healthz` on port 8080.
+6. Terminate TLS at the platform's ingress or load balancer. The containers speak plain HTTP, so use `https://` URLs for the two settings above.
+
+Verified here: all four services built and ran under Docker Compose, the whole browser flow ran against them, data survived restarts, and a wrong CORS origin failed visibly and recovered. **Not verified: a deployment to any cloud account.** The SQL Server image is x86-64 only, so on an ARM machine it runs under emulation and needs about 2 GB of memory.
+
 ### Upgrading an existing database
 
 Earlier builds stored a parent id on each board and component (one parent only). The `ReusableBoardsAndComponents` migration creates the two link tables, copies every existing relationship into them, and only then drops the old columns, so no relationship is lost. It cannot be reverted, because a board in several orders cannot be stored in the old single column.
@@ -330,7 +389,7 @@ dotnet test
 dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
 ```
 
-566 tests (397 API, 169 client), all running without SQL Server, Docker or a browser:
+581 tests (412 API, 169 client), all running without SQL Server, Docker or a browser:
 
 | Kind | What it covers |
 |---|---|

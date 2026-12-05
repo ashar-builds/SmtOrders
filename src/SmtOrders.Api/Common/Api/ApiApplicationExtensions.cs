@@ -1,4 +1,6 @@
 using Scalar.AspNetCore;
+using SmtOrders.Api.Common.Health;
+using SmtOrders.Api.Common.Logging;
 using Serilog;
 
 namespace SmtOrders.Api.Common.Api;
@@ -7,7 +9,7 @@ public static class ApiApplicationExtensions
 {
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
-        app.UseSerilogRequestLogging();
+        app.UseSerilogRequestLogging(options => options.GetLevel = RequestLogLevel.For);
         app.UseCors(CorsServiceCollectionExtensions.PolicyName);
         app.UseExceptionHandler();
         app.UseStatusCodePages();
@@ -19,6 +21,7 @@ public static class ApiApplicationExtensions
         }
 
         app.MapControllers();
+        app.MapHealth();
 
         return app;
     }
