@@ -378,6 +378,38 @@ On Windows use PowerShell or CMD for the compose commands. From Git Bash, Compos
 
 Verified here: all four services built and ran under Docker Compose, the whole browser flow ran against them, data survived restarts, and a wrong CORS origin failed visibly and recovered. **Not verified: a deployment to any cloud account.** The SQL Server image is x86-64 only, so on an ARM machine it runs under emulation and needs about 2 GB of memory.
 
+### Deploying to MonsterASP.NET
+
+`.github/workflows/deploy.yml` runs on every push to `main` or `master` (and by hand from the Actions tab). MonsterASP.NET hosts on Windows IIS and supports .NET only up to 10, so the Docker images are not used there and the API is published **self-contained** (the .NET 11 runtime ships in the upload).
+
+| Job | What it does |
+|---|---|
+| `test` | Calls `.github/workflows/test.yml` (restore, build in Release, run all tests). The deploy jobs wait for it. |
+| `deploy-api` | Builds the EF migrations bundle and runs it against the MonsterASP database, publishes the API (`win-x86`, self-contained), writes `appsettings.Production.json` from the secrets, then deploys with Web Deploy. A failed migration stops the job before anything is uploaded. |
+| `deploy-client` | Writes the API address into the client's `appsettings.json`, publishes the Blazor client and deploys the whole publish folder (its `web.config` supplies the SPA fallback and the `.wasm` MIME types). Files on the client site that are no longer in the build are deleted. |
+
+**Test pipeline.** `.github/workflows/test.yml` runs the same build and tests on every pull request and on pushes to every branch except `main` and `master`, and can be started by hand. Pushes to `main` or `master` are tested by the deploy workflow, which calls this file, so the steps exist once and a push is never tested twice. A new run on the same pull request cancels the previous one. To block merging a failing pull request, add the check `Build and test` as a required status check in the branch protection settings.
+
+**One-time setup**
+
+1. Create two MonsterASP sites, one for the API and one for the client. On each site, in the Control Panel, enable Web Deploy and note the values on the "Visual Studio access" card.
+2. In the API site's settings, keep the default 32-bit mode (the workflow publishes `win-x86`). If you switch it to 64-bit, change `--runtime win-x86` to `win-x64` in the workflow.
+3. In the Control Panel under Databases, Users, enable **Remote access** for the database user. The migration step runs on a GitHub-hosted runner, so the database must accept connections from outside.
+4. In the GitHub repository, under Settings, Secrets and variables, Actions, add these **secrets**:
+
+   | Secret | Value |
+   |---|---|
+   | `DB_CONNECTION_STRING` | The remote string from the Control Panel, for example `Server=dbXXXX.public.databaseasp.net; Database=dbXXXX; User Id=dbXXXX; Password=...; Encrypt=True; TrustServerCertificate=True; MultipleActiveResultSets=True;` |
+   | `API_WEBSITE_NAME`, `API_SERVER_COMPUTER_NAME`, `API_SERVER_USERNAME`, `API_SERVER_PASSWORD` | Web Deploy values of the API site (`siteXXXX`, `https://siteXXXX.siteasp.net:8172`, `siteXXXX`, the Web Deploy password) |
+   | `WEB_WEBSITE_NAME`, `WEB_SERVER_COMPUTER_NAME`, `WEB_SERVER_USERNAME`, `WEB_SERVER_PASSWORD` | The same four values for the client site |
+
+   and these **variables** (not secret, no trailing slash): `API_URL` (public address of the API site, for example `https://siteXXXX.siteasp.net`) and `CLIENT_URL` (public address of the client site). The API allows only `CLIENT_URL` through CORS, and the client calls only `API_URL`.
+5. Push to `main` or `master`.
+
+**Checked locally:** the self-contained `win-x86` publish builds, the published API starts and answers `/health/live`, and with the generated `appsettings.Production.json` it allows the client origin through CORS. **Not verified: a run on GitHub Actions or on MonsterASP.** Two things depend on the host and could not be checked from here: that its ASP.NET Core Module can host a self-contained .NET 11 app in process (if the site fails to start, set `<AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>` in the API project), and that the IIS URL Rewrite module is installed (the client needs it for page refreshes on `/orders` and so on).
+
+The Web Deploy action stops the application pool before uploading and starts it afterwards. If a deployment fails half-way, check in the Control Panel that the site is running and start it if not.
+
 ### Upgrading an existing database
 
 Earlier builds stored a parent id on each board and component (one parent only). The `ReusableBoardsAndComponents` migration creates the two link tables, copies every existing relationship into them, and only then drops the old columns, so no relationship is lost. It cannot be reverted, because a board in several orders cannot be stored in the old single column.

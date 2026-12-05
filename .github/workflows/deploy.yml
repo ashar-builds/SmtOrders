@@ -1,0 +1,115 @@
+name: Deploy to MonsterASP
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-monsterasp
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    name: Build and test
+    uses: ./.github/workflows/test.yml
+
+  deploy-api:
+    name: Migrate database and deploy API
+    needs: test
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Check deployment settings
+        env:
+          DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+          CLIENT_URL: ${{ vars.CLIENT_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:DB_CONNECTION_STRING)) { throw 'The secret DB_CONNECTION_STRING is not set.' }
+          if ($env:CLIENT_URL -notmatch '^https?://[^/]+$') { throw 'The variable CLIENT_URL must be the client origin, for example https://site1234.siteasp.net, without a trailing slash or path.' }
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Build migrations bundle
+        run: dotnet ef migrations bundle --project src/SmtOrders.Api --configuration Release --self-contained -r win-x64 --force -o efbundle.exe
+
+      - name: Apply database migrations
+        env:
+          DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+        run: |
+          ./efbundle.exe --connection "$env:DB_CONNECTION_STRING"
+          if ($LASTEXITCODE -ne 0) { throw "The migrations bundle failed with exit code $LASTEXITCODE." }
+
+      - name: Publish API (self-contained, win-x86)
+        run: dotnet publish src/SmtOrders.Api/SmtOrders.Api.csproj --configuration Release --runtime win-x86 --self-contained true --output ./publish
+
+      - name: Write production settings
+        env:
+          DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+          CLIENT_URL: ${{ vars.CLIENT_URL }}
+        run: |
+          $settings = @{
+            Database = @{ ConnectionString = $env:DB_CONNECTION_STRING }
+            Cors = @{ AllowedOrigins = @($env:CLIENT_URL) }
+          }
+          $settings | ConvertTo-Json -Depth 5 | Set-Content -Path ./publish/appsettings.Production.json -Encoding utf8
+
+      - name: Deploy API via Web Deploy
+        uses: rasmusbuchholdt/simply-web-deploy@2.1.0
+        with:
+          website-name: ${{ secrets.API_WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.API_SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.API_SERVER_USERNAME }}
+          server-password: ${{ secrets.API_SERVER_PASSWORD }}
+          source-path: \publish\
+
+  deploy-client:
+    name: Deploy Blazor client
+    needs: test
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Point the client at the API
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if ($env:API_URL -notmatch '^https?://[^/]+$') { throw 'The variable API_URL must be the API origin, for example https://site5678.siteasp.net, without a trailing slash or path.' }
+          $settings = @{ Api = @{ BaseAddress = $env:API_URL } }
+          $settings | ConvertTo-Json -Depth 5 | Set-Content -Path ./src/SmtOrders.Client/wwwroot/appsettings.json -Encoding utf8
+
+      - name: Publish client
+        run: dotnet publish src/SmtOrders.Client/SmtOrders.Client.csproj --configuration Release --output ./publish
+
+      - name: Deploy client via Web Deploy
+        uses: rasmusbuchholdt/simply-web-deploy@2.1.0
+        with:
+          website-name: ${{ secrets.WEB_WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.WEB_SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.WEB_SERVER_USERNAME }}
+          server-password: ${{ secrets.WEB_SERVER_PASSWORD }}
+          source-path: \publish\
+          target-delete: true
