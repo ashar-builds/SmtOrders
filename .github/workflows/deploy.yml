@@ -46,6 +46,9 @@ jobs:
       - name: Restore tools
         run: dotnet tool restore
 
+      - name: Restore dependencies
+        run: dotnet restore src/SmtOrders.Api/SmtOrders.Api.csproj
+
       - name: Build migrations bundle
         run: dotnet ef migrations bundle --project src/SmtOrders.Api --configuration Release --self-contained -r win-x64 --force -o efbundle.exe
 
