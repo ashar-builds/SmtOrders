@@ -54,9 +54,9 @@ jobs:
 
       - name: Apply database migrations
         env:
-          DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+          Database__ConnectionString: ${{ secrets.DB_CONNECTION_STRING }}
         run: |
-          ./efbundle.exe --connection "$env:DB_CONNECTION_STRING"
+          ./efbundle.exe --connection "$env:Database__ConnectionString"
           if ($LASTEXITCODE -ne 0) { throw "The migrations bundle failed with exit code $LASTEXITCODE." }
 
       - name: Publish API (self-contained, win-x86)
