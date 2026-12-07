@@ -1,34 +1,38 @@
 @inherits LayoutComponentBase
 @inject ThemeService Theme
 
-<BbSidebarProvider>
+<BbSidebarProvider OpenMobile="drawerOpen" OpenMobileChanged="open => drawerOpen = open">
     <BbSidebar>
         <BbSidebarHeader>
-            <div class="flex items-center gap-2 px-2 h-10">
-                <div class="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                    <LucideIcon Name="cpu" class="h-4 w-4" />
-                </div>
-                <span class="text-sm font-semibold">SMT Orders</span>
-            </div>
+            <a href="/" aria-label="SMT Orders home" title="SMT Orders home" class="block rounded-md hover:bg-accent">
+                <BbSidebarHeaderContent>
+                    <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                        <LucideIcon Name="cpu" class="h-4 w-4" />
+                    </div>
+                    <BbSidebarHeaderInfo>
+                        <span class="truncate text-sm font-semibold">SMT Orders</span>
+                    </BbSidebarHeaderInfo>
+                </BbSidebarHeaderContent>
+            </a>
         </BbSidebarHeader>
         <BbSidebarContent>
             <BbSidebarGroup>
                 <BbSidebarGroupLabel>Manage</BbSidebarGroupLabel>
                 <BbSidebarMenu>
                     <BbSidebarMenuItem>
-                        <BbSidebarMenuButton Href="/orders">
+                        <BbSidebarMenuButton Href="/orders" Tooltip="Orders">
                             <LucideIcon Name="clipboard-list" class="h-4 w-4" />
                             <span>Orders</span>
                         </BbSidebarMenuButton>
                     </BbSidebarMenuItem>
                     <BbSidebarMenuItem>
-                        <BbSidebarMenuButton Href="/boards">
+                        <BbSidebarMenuButton Href="/boards" Tooltip="Boards">
                             <LucideIcon Name="circuit-board" class="h-4 w-4" />
                             <span>Boards</span>
                         </BbSidebarMenuButton>
                     </BbSidebarMenuItem>
                     <BbSidebarMenuItem>
-                        <BbSidebarMenuButton Href="/components">
+                        <BbSidebarMenuButton Href="/components" Tooltip="Components">
                             <LucideIcon Name="microchip" class="h-4 w-4" />
                             <span>Components</span>
                         </BbSidebarMenuButton>

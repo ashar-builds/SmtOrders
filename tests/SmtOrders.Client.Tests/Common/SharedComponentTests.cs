@@ -236,6 +236,38 @@ public sealed class SharedComponentTests : ClientComponentTests
     }
 
     [TestMethod]
+    public void MainLayout_TheLogoLinksToTheHomePage()
+    {
+        var cut = Render<MainLayout>(parameters => parameters.Add(p => p.Body, (RenderFragment)(builder => { })));
+
+        var logo = cut.Find("a[aria-label='SMT Orders home']");
+        Assert.AreEqual("/", logo.GetAttribute("href"));
+        StringAssert.Contains(logo.TextContent, "SMT Orders");
+    }
+
+    [TestMethod]
+    public void MainLayout_NamesEveryMenuIconWhenTheSidebarIsCollapsed()
+    {
+        var cut = Render<MainLayout>(parameters => parameters.Add(p => p.Body, (RenderFragment)(builder => { })));
+
+        var tooltips = cut.FindComponents<BlazorBlueprint.Components.BbSidebarMenuButton>().Select(button => button.Instance.Tooltip).ToArray();
+        CollectionAssert.AreEqual(new[] { "Orders", "Boards", "Components" }, tooltips);
+    }
+
+    [TestMethod]
+    public async Task MainLayout_ClosesTheMobileDrawerAfterNavigating()
+    {
+        var cut = Render<MainLayout>(parameters => parameters.Add(p => p.Body, (RenderFragment)(builder => { })));
+        var provider = cut.FindComponent<BlazorBlueprint.Components.BbSidebarProvider>();
+        await cut.InvokeAsync(() => provider.Instance.OpenMobileChanged.InvokeAsync(true));
+        cut.WaitForAssertion(() => Assert.IsTrue(provider.Instance.OpenMobile));
+
+        await cut.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo("boards"));
+
+        cut.WaitForAssertion(() => Assert.IsFalse(provider.Instance.OpenMobile));
+    }
+
+    [TestMethod]
     public void MainLayout_InitializesTheTheme()
     {
         Render<MainLayout>(parameters => parameters.Add(p => p.Body, (RenderFragment)(builder => { })));

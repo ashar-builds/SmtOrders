@@ -13,12 +13,15 @@
 
     <AsyncListView TItem="ComponentResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="ReloadAsync"
                    EmptyTitle="No components yet" EmptyDescription="Create a component, then select it when you create a board." EmptyIcon="microchip">
-        <BbDataTable TData="ComponentResponse" Data="context" AriaLabel="Components">
+        <BbDataGrid TData="ComponentResponse" Items="context" State="Grid" TableContainerClass="rounded-md border" AriaLabel="Components" ShowSearch="true">
+            <Toolbar>
+                <ColumnPicker Columns='new[] { ("quantity", "Quantity") }' State="Grid.Columns" Changed="StateHasChanged" />
+            </Toolbar>
             <Columns>
-                <BbDataTableColumn TData="ComponentResponse" TValue="string" Property="@(c => c.Description)" Header="Description" Sortable="true" Filterable="true" />
-                <BbDataTableColumn TData="ComponentResponse" TValue="int" Property="@(c => c.Quantity)" Header="Quantity" Sortable="true" />
-                <BbDataTableColumn TData="ComponentResponse" TValue="string" Property="@(c => string.Empty)" Header="Actions" Width="120px">
-                    <CellTemplate Context="component">
+                <BbDataGridPropertyColumn TData="ComponentResponse" TProp="string" Property="@(c => c.Description)" Id="description" Title="Description" Sortable="true" Filterable="true" Hideable="false" />
+                <BbDataGridPropertyColumn TData="ComponentResponse" TProp="int" Property="@(c => c.Quantity)" Id="quantity" Title="Quantity" Sortable="true" />
+                <BbDataGridTemplateColumn TData="ComponentResponse" Id="actions" Title="Actions" Width="120px" Hideable="false">
+                    <ChildContent Context="component">
                         <div class="flex gap-1">
                             <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {component.Description}")" OnClick="() => OpenEdit(component)">
                                 <LucideIcon Name="pencil" Class="h-4 w-4" />
@@ -27,10 +30,10 @@
                                 <LucideIcon Name="trash-2" Class="h-4 w-4" />
                             </BbButton>
                         </div>
-                    </CellTemplate>
-                </BbDataTableColumn>
+                    </ChildContent>
+                </BbDataGridTemplateColumn>
             </Columns>
-        </BbDataTable>
+        </BbDataGrid>
     </AsyncListView>
 </div>
 

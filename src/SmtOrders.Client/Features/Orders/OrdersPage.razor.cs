@@ -11,7 +11,6 @@ public partial class OrdersPage
     private OrderResponse? editing;
     private OrderResponse? deleting;
     private OrderResponse? selected;
-    private IReadOnlyCollection<OrderResponse> selection = [];
 
     [Inject]
     private GetOrdersHandler GetOrders { get; set; } = default!;
@@ -27,15 +26,10 @@ public partial class OrdersPage
     private Task RefreshAsync()
     {
         selected = null;
-        selection = [];
         return ReloadAsync();
     }
 
-    private void OnSelectionChanged(IReadOnlyCollection<OrderResponse> items)
-    {
-        selection = items;
-        selected = items.FirstOrDefault();
-    }
+    private void OnSelectionChanged(IReadOnlyCollection<OrderResponse> items) => selected = items.FirstOrDefault();
 
     private void OpenCreate()
     {

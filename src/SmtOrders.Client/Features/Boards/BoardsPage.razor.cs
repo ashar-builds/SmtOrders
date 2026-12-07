@@ -11,7 +11,6 @@ public partial class BoardsPage
     private BoardResponse? editing;
     private BoardResponse? deleting;
     private BoardResponse? selected;
-    private IReadOnlyCollection<BoardResponse> selection = [];
 
     [Inject]
     private GetBoardsHandler GetBoards { get; set; } = default!;
@@ -27,15 +26,10 @@ public partial class BoardsPage
     private Task RefreshAsync()
     {
         selected = null;
-        selection = [];
         return ReloadAsync();
     }
 
-    private void OnSelectionChanged(IReadOnlyCollection<BoardResponse> items)
-    {
-        selection = items;
-        selected = items.FirstOrDefault();
-    }
+    private void OnSelectionChanged(IReadOnlyCollection<BoardResponse> items) => selected = items.FirstOrDefault();
 
     private void OpenCreate()
     {

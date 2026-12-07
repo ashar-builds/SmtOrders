@@ -1,0 +1,34 @@
+@using BlazorBlueprint.Primitives.DataGrid
+
+<BbDropdownMenu>
+    <BbDropdownMenuTrigger>
+        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small">
+            <LucideIcon Name="columns-3" Class="h-4 w-4" /> Columns
+        </BbButton>
+    </BbDropdownMenuTrigger>
+    <BbDropdownMenuContent Align="PopoverAlign.End">
+        @foreach (var (id, title) in Columns)
+        {
+            <BbDropdownMenuCheckboxItem @key="id" Checked="State.IsVisible(id)" CheckedChanged="shown => ToggleAsync(id, shown)">
+                @title
+            </BbDropdownMenuCheckboxItem>
+        }
+    </BbDropdownMenuContent>
+</BbDropdownMenu>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(string Id, string Title)> Columns { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DataGridColumnState State { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback Changed { get; set; }
+
+    private Task ToggleAsync(string id, bool shown)
+    {
+        State.SetVisibility(id, shown);
+        return Changed.InvokeAsync();
+    }
+}
