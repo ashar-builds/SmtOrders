@@ -39,6 +39,11 @@ public partial class ConfirmDeleteDialog : CancellableComponentBase
 
     private async Task ConfirmAsync()
     {
+        if (!Open || deleting)
+        {
+            return;
+        }
+
         deleting = true;
 
         try

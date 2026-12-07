@@ -1,0 +1,43 @@
+@typeparam TValue where TValue : struct, INumber<TValue>
+@using System.Globalization
+@using System.Linq.Expressions
+@using System.Numerics
+
+<div @oninput="OnInputAsync">
+    <BbFormFieldNumericInput TValue="TValue" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"
+                             Label="@Label" Min="Min" DecimalPlaces="DecimalPlaces" DisableDebounce="true" Required="true" />
+</div>
+
+@code {
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public TValue Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TValue> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public Expression<Func<TValue>> ValueExpression { get; set; } = default!;
+
+    [Parameter]
+    public TValue Min { get; set; }
+
+    [Parameter]
+    public int? DecimalPlaces { get; set; }
+
+    private async Task OnInputAsync(ChangeEventArgs args)
+    {
+        if (TValue.TryParse(args.Value as string, CultureInfo.InvariantCulture, out _))
+        {
+            return;
+        }
+
+        await ValueChanged.InvokeAsync(TValue.Zero);
+        EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
+    }
+}

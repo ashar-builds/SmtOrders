@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using SmtOrders.Contracts.Boards;
 
 namespace SmtOrders.Client.Features.Boards;
@@ -10,7 +11,12 @@ public sealed class BoardFormModel
 
     public decimal Width { get; set; }
 
-    public IEnumerable<Guid> ComponentIds { get; set; } = [];
+    [AllowNull]
+    public IEnumerable<Guid> ComponentIds
+    {
+        get;
+        set => field = value ?? [];
+    } = [];
 
     public static BoardFormModel From(BoardResponse? board) =>
         board is null

@@ -36,6 +36,18 @@ public sealed class FormSubmitter(EditContext editContext)
         return error;
     }
 
+    public void Revalidate(FieldIdentifier field, object model, object request)
+    {
+        messages.Clear(field);
+
+        if (RequestValidation.Validate(model, request).TryGetValue(field.FieldName, out var problems))
+        {
+            messages.Add(field, problems);
+        }
+
+        editContext.NotifyValidationStateChanged();
+    }
+
     private void Show(IReadOnlyDictionary<string, string[]> problems)
     {
         foreach (var (field, fieldMessages) in problems)

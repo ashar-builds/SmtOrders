@@ -12,14 +12,14 @@
             <EditForm EditContext="EditContext" OnSubmit="SubmitAsync" novalidate>
                 <div class="space-y-4 py-4">
                     <ProblemAlert Error="Problem" />
-                    <BbFormFieldInput TValue="string" @bind-Value="Model.Description" Label="Description" Placeholder="Resistor 10k 0603" Required="true" />
-                    <BbFormFieldNumericInput TValue="int" @bind-Value="Model.Quantity" Label="Quantity" Min="1" Required="true" />
+                    <BbFormFieldInput TValue="string" @bind-Value="Model.Description" Label="Description *" UpdateTiming="UpdateTiming.Immediate" Placeholder="Resistor 10k 0603" Required="true" />
+                    <RequiredNumberField TValue="int" @bind-Value="Model.Quantity" Label="Quantity *" Min="1" />
                 </div>
                 <BbDialogFooter>
                     <BbDialogClose>
                         <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Outline">Cancel</BbButton>
                     </BbDialogClose>
-                    <BbButton Type="ButtonType.Submit" Disabled="Saving">Save</BbButton>
+                    <BbButton Type="ButtonType.Submit" Disabled="!CanSave" Loading="Saving" LoadingText="Saving...">Save</BbButton>
                 </BbDialogFooter>
             </EditForm>
         }

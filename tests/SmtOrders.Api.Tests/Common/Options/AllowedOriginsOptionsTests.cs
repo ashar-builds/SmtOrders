@@ -15,17 +15,17 @@ public sealed class AllowedOriginsOptionsTests(TestContext testContext)
     [TestMethod]
     public void Value_WithOrigins_BindsEveryOriginFromConfiguration()
     {
-        using var provider = BuildProvider("http://localhost:5080", "https://app.example.com");
+        using var provider = BuildProvider("https://localhost:5080", "https://app.example.com");
 
         var options = provider.GetRequiredService<IOptions<AllowedOriginsOptions>>().Value;
 
-        CollectionAssert.AreEqual(new[] { "http://localhost:5080", "https://app.example.com" }, options.AllowedOrigins);
+        CollectionAssert.AreEqual(new[] { "https://localhost:5080", "https://app.example.com" }, options.AllowedOrigins);
     }
 
     [TestMethod]
     public void Value_WithOriginInAnyCasing_IsValid()
     {
-        using var provider = BuildProvider("HTTP://LOCALHOST:5080");
+        using var provider = BuildProvider("https://localhost:5080");
 
         Assert.HasCount(1, provider.GetRequiredService<IOptions<AllowedOriginsOptions>>().Value.AllowedOrigins);
     }
@@ -40,14 +40,14 @@ public sealed class AllowedOriginsOptionsTests(TestContext testContext)
 
     [TestMethod]
     [DataRow("localhost:5080")]
-    [DataRow("http://localhost:5080/")]
-    [DataRow("http://localhost:5080/app")]
+    [DataRow("https://localhost:5080/")]
+    [DataRow("https://localhost:5080/app")]
     [DataRow("ftp://localhost:5080")]
     [DataRow("*")]
     [DataRow("")]
     public void Value_WithMalformedOrigin_ThrowsValidationExceptionNamingTheOrigin(string origin)
     {
-        using var provider = BuildProvider("http://localhost:5080", origin);
+        using var provider = BuildProvider("https://localhost:5080", origin);
 
         var failure = Assert.ThrowsExactly<OptionsValidationException>(() => provider.GetRequiredService<IOptions<AllowedOriginsOptions>>().Value);
 

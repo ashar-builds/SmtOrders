@@ -8,7 +8,7 @@ public sealed class AllowedOriginsValidator : IValidateOptions<AllowedOriginsOpt
     {
         var failures = options.AllowedOrigins
             .Where(origin => !IsOrigin(origin))
-            .Select(origin => $"'{origin}' is not an origin. Use the scheme, host and optional port only, such as http://localhost:5080.")
+            .Select(origin => $"'{origin}' is not an origin. Use the scheme, host and optional port only, such as https://localhost:5080.")
             .ToList();
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

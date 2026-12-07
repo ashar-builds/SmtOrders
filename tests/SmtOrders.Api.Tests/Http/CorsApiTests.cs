@@ -13,7 +13,7 @@ namespace SmtOrders.Api.Tests.Http;
 [DoNotParallelize]
 public sealed class CorsApiTests(TestContext testContext) : IDisposable
 {
-    private const string AllowedOrigin = "http://localhost:5080";
+    private const string AllowedOrigin = "https://localhost:5080";
 
     private const string BlockedOrigin = "http://evil.example.com";
 

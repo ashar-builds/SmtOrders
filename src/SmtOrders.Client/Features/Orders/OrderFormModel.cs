@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using SmtOrders.Contracts.Orders;
 
 namespace SmtOrders.Client.Features.Orders;
@@ -10,7 +11,12 @@ public sealed class OrderFormModel
     [Required(ErrorMessage = "Choose the order date and time.")]
     public DateTime? OrderDate { get; set; }
 
-    public IEnumerable<Guid> BoardIds { get; set; } = [];
+    [AllowNull]
+    public IEnumerable<Guid> BoardIds
+    {
+        get;
+        set => field = value ?? [];
+    } = [];
 
     public static OrderFormModel From(OrderResponse? order, TimeProvider clock)
     {

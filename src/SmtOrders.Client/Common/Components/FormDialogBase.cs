@@ -39,6 +39,9 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
 
     protected bool IsEdit => Item is not null;
 
+    protected bool CanSave =>
+        Open && !Saving && Model is not null && RequestValidation.Validate(Model, CreateRequest(Model)).Count == 0;
+
     protected abstract string SavedMessage { get; }
 
     protected abstract TModel CreateModel(TItem? item);
@@ -61,6 +64,7 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
 
         Model = CreateModel(Item);
         EditContext = new EditContext(Model);
+        EditContext.OnFieldChanged += OnFieldChanged;
         submitter = new FormSubmitter(EditContext);
         Problem = null;
 
@@ -75,6 +79,11 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
 
     protected async Task SubmitAsync()
     {
+        if (!Open || Saving)
+        {
+            return;
+        }
+
         Saving = true;
 
         try
@@ -97,4 +106,7 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
             await Saved.InvokeAsync();
         }
     }
+
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs args) =>
+        submitter!.Revalidate(args.FieldIdentifier, Model!, CreateRequest(Model!));
 }

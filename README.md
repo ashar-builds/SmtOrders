@@ -253,7 +253,7 @@ sequenceDiagram
 
 Base URL in development: `https://localhost:5070`. Reference UI at `/scalar`, OpenAPI document at `/openapi/v1.json` (development only).
 
-**CORS.** The browser client runs on its own origin, so the API allows the origins listed under `Cors:AllowedOrigins` (methods GET, POST, PUT and DELETE, header `Content-Type`, and the `Location` header is exposed). Each entry must be an origin only (`http://localhost:5080`, no path or trailing slash). `appsettings.Development.json` allows `http://localhost:5080`. `appsettings.json` has an empty list, so a non-development host fails at startup until you list the origin of your client.
+**CORS.** The browser client runs on its own origin, so the API allows the origins listed under `Cors:AllowedOrigins` (methods GET, POST, PUT and DELETE, header `Content-Type`, and the `Location` header is exposed). Each entry must be an origin only (`https://localhost:5080`, no path or trailing slash). `appsettings.Development.json` allows `https://localhost:5080`. `appsettings.json` has an empty list, so a non-development host fails at startup until you list the origin of your client.
 
 | Method | Route | Success | Errors |
 |---|---|---|---|
@@ -318,7 +318,7 @@ Logs go to the console and to `logs/smt-orders-<date>.log` (14 days kept). Level
 dotnet run --project src/SmtOrders.Client
 ```
 
-The client serves on `http://localhost:5080` and calls the API at `Api:BaseAddress` in `src/SmtOrders.Client/wwwroot/appsettings.json` (default `https://localhost:5070`). Start the API first. To point the client somewhere else, add `wwwroot/appsettings.Development.json` with `{ "Api": { "BaseAddress": "http://localhost:5071" } }` (and add that origin of the client to the API's `Cors:AllowedOrigins` if you changed the client port too).
+The client serves on `https://localhost:5080` and calls the API at `Api:BaseAddress` in `src/SmtOrders.Client/wwwroot/appsettings.json` (default `https://localhost:5070`). Start the API first. To point the client somewhere else, add `wwwroot/appsettings.Development.json` with `{ "Api": { "BaseAddress": "http://localhost:5071" } }` (and add that origin of the client to the API's `Cors:AllowedOrigins` if you changed the client port too).
 
 The first build downloads the Tailwind CSS standalone CLI (pinned version, SHA-256 verified) into `tools/tailwind/`, which is git-ignored. It needs internet access once, and it regenerates `wwwroot/css/app.css` on every build, so neither is committed.
 
