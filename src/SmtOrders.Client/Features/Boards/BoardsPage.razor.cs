@@ -10,7 +10,7 @@ public partial class BoardsPage
     private bool deleteOpen;
     private BoardResponse? editing;
     private BoardResponse? deleting;
-    private BoardResponse? selected;
+    private BoardResponse? viewing;
 
     [Inject]
     private GetBoardsHandler GetBoards { get; set; } = default!;
@@ -23,13 +23,9 @@ public partial class BoardsPage
     protected override Task<Result<IReadOnlyList<BoardResponse>>> LoadAsync(CancellationToken cancellationToken) =>
         GetBoards.HandleAsync(cancellationToken);
 
-    private Task RefreshAsync()
-    {
-        selected = null;
-        return ReloadAsync();
-    }
+    private void OpenDetail(BoardResponse board) => viewing = board;
 
-    private void OnSelectionChanged(IReadOnlyCollection<BoardResponse> items) => selected = items.FirstOrDefault();
+    private void CloseDetail() => viewing = null;
 
     private void OpenCreate()
     {

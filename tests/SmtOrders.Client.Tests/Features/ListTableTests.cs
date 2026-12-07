@@ -56,6 +56,47 @@ public sealed class ListTableTests : ClientComponentTests
     public void Orders_KeepTheDescriptionAndActionsColumns() =>
         AssertOnlyTheOptionalColumnsCanBeHidden(RenderWith<OrdersPage>("/api/orders", Order), "Order date", "Boards");
 
+    private void AssertTheDetailOpensInADialogAndCanBeReopened<TPage>(IRenderedComponent<TPage> cut, string testId)
+        where TPage : Microsoft.AspNetCore.Components.IComponent
+    {
+        var detail = $"[role=dialog][data-testid={testId}]";
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            cut.Find("button[aria-label^='View ']").Click();
+            Hosts.WaitForElement(detail);
+            Assert.IsEmpty(cut.FindAll($"[data-testid={testId}]"));
+
+            Hosts.Find($"{detail} button").Click();
+            Hosts.WaitForAssertion(() => Assert.IsEmpty(Hosts.FindAll(detail)));
+        }
+    }
+
+    [TestMethod]
+    public void Boards_ShowTheDetailInADialog() =>
+        AssertTheDetailOpensInADialogAndCanBeReopened(RenderWith<BoardsPage>("/api/boards", Board), "board-detail");
+
+    [TestMethod]
+    public void Orders_ShowTheDetailInADialog() =>
+        AssertTheDetailOpensInADialogAndCanBeReopened(RenderWith<OrdersPage>("/api/orders", Order), "order-detail");
+
+    [TestMethod]
+    public void ClickingARow_DoesNotOpenTheDetail()
+    {
+        var cut = RenderWith<OrdersPage>("/api/orders", Order);
+
+        cut.Find("table tbody tr td").Click();
+        Assert.IsEmpty(Hosts.FindAll("[data-testid=order-detail]"));
+    }
+
+    [TestMethod]
+    public void Components_HaveNoViewAction()
+    {
+        var cut = RenderWith<ComponentsPage>("/api/components", Component);
+
+        Assert.IsEmpty(cut.FindAll("button[aria-label^='View ']"));
+    }
+
     [TestMethod]
     public void Tables_ShowFiveRowsPerPage()
     {

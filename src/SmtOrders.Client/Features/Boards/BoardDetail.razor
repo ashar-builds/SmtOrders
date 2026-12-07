@@ -1,22 +1,32 @@
 @using SmtOrders.Contracts.Boards
 
-<BbCard data-testid="board-detail">
-    <BbCardHeader>
-        <BbCardTitle>@Board.Description</BbCardTitle>
-        <BbCardDescription>@Board.Length.ToString("0.###") mm by @Board.Width.ToString("0.###") mm</BbCardDescription>
-    </BbCardHeader>
-    <BbCardContent>
-        <p class="mb-2 text-sm font-medium">Components (@Board.Components.Count)</p>
-        <ul class="list-disc space-y-1 pl-5 text-sm">
-            @foreach (var component in Board.Components)
-            {
-                <li>@component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span></li>
-            }
-        </ul>
-    </BbCardContent>
-</BbCard>
+<BbDialog Open="Board is not null" OpenChanged="OnOpenChangedAsync">
+    <BbDialogContent data-testid="board-detail">
+        @if (Board is not null)
+        {
+            <BbDialogHeader Class="min-w-0 pr-6">
+                <BbDialogTitle Class="wrap-anywhere">@Board.Description</BbDialogTitle>
+                <BbDialogDescription>@Board.Length.ToString("0.###") mm by @Board.Width.ToString("0.###") mm</BbDialogDescription>
+            </BbDialogHeader>
+            <div class="max-h-[60vh] min-w-0 overflow-y-auto wrap-anywhere">
+                <p class="mb-2 text-sm font-medium">Components (@Board.Components.Count)</p>
+                <ul class="list-disc space-y-1 pl-5 text-sm">
+                    @foreach (var component in Board.Components)
+                    {
+                        <li>@component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span></li>
+                    }
+                </ul>
+            </div>
+        }
+    </BbDialogContent>
+</BbDialog>
 
 @code {
-    [Parameter, EditorRequired]
-    public BoardResponse Board { get; set; } = default!;
+    [Parameter]
+    public BoardResponse? Board { get; set; }
+
+    [Parameter]
+    public EventCallback Closed { get; set; }
+
+    private Task OnOpenChangedAsync(bool open) => open ? Task.CompletedTask : Closed.InvokeAsync();
 }

@@ -6,15 +6,14 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-semibold">Boards</h1>
-            <p class="text-sm text-muted-foreground">Boards select components. A board in use by an order cannot be deleted.</p>
+            <p class="text-sm text-muted-foreground">Boards select components.</p>
         </div>
         <BbButton OnClick="OpenCreate"><LucideIcon Name="plus" Class="h-4 w-4" /> New board</BbButton>
     </div>
 
-    <AsyncListView TItem="BoardResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="RefreshAsync"
+    <AsyncListView TItem="BoardResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="ReloadAsync"
                    EmptyTitle="No boards yet" EmptyDescription="Create a board by selecting existing components." EmptyIcon="circuit-board">
-        <BbDataGrid TData="BoardResponse" Items="context" State="Grid" TableContainerClass="rounded-md border" AriaLabel="Boards" ShowSearch="true"
-                    SelectionMode="DataTableSelectionMode.Single" SelectedItemsChanged="OnSelectionChanged">
+        <BbDataGrid TData="BoardResponse" Items="context" State="Grid" TableContainerClass="rounded-md border" AriaLabel="Boards" ShowSearch="true">
             <Toolbar>
                 <ColumnPicker Columns='new[] { ("lengthMm", "Length (mm)"), ("widthMm", "Width (mm)"), ("components", "Components") }' State="Grid.Columns" Changed="StateHasChanged" />
             </Toolbar>
@@ -23,9 +22,12 @@
                 <BbDataGridPropertyColumn TData="BoardResponse" TProp="decimal" Property="@(b => b.Length)" Id="lengthMm" Title="Length (mm)" Sortable="true" />
                 <BbDataGridPropertyColumn TData="BoardResponse" TProp="decimal" Property="@(b => b.Width)" Id="widthMm" Title="Width (mm)" Sortable="true" />
                 <BbDataGridPropertyColumn TData="BoardResponse" TProp="int" Property="@(b => b.Components.Count)" Id="components" Title="Components" Sortable="true" />
-                <BbDataGridTemplateColumn TData="BoardResponse" Id="actions" Title="Actions" Width="120px" Hideable="false">
+                <BbDataGridTemplateColumn TData="BoardResponse" Id="actions" Title="Actions" Width="160px" Hideable="false">
                     <ChildContent Context="board">
                         <div class="flex gap-1">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"View {board.Description}")" OnClick="() => OpenDetail(board)">
+                                <LucideIcon Name="eye" Class="h-4 w-4" />
+                            </BbButton>
                             <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {board.Description}")" OnClick="() => OpenEdit(board)">
                                 <LucideIcon Name="pencil" Class="h-4 w-4" />
                             </BbButton>
@@ -38,13 +40,10 @@
             </Columns>
         </BbDataGrid>
     </AsyncListView>
-
-    @if (selected is not null)
-    {
-        <BoardDetail Board="selected" />
-    }
 </div>
 
-<BoardFormDialog @bind-Open="formOpen" Item="editing" Saved="RefreshAsync" />
+<BoardDetail Board="viewing" Closed="CloseDetail" />
 
-<ConfirmDeleteDialog @bind-Open="deleteOpen" Title="@DeleteTitle" Description="The components are not deleted, only released from this board." OnConfirm="DeleteAsync" Deleted="RefreshAsync" />
+<BoardFormDialog @bind-Open="formOpen" Item="editing" Saved="ReloadAsync" />
+
+<ConfirmDeleteDialog @bind-Open="deleteOpen" Title="@DeleteTitle" Description="The components are not deleted, only released from this board." OnConfirm="DeleteAsync" Deleted="ReloadAsync" />

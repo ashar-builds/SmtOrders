@@ -22,7 +22,6 @@ public abstract class ListPageBase<TItem> : CancellableComponentBase
     {
         Loading = true;
         LoadError = null;
-        Grid.Selection.Clear();
 
         try
         {

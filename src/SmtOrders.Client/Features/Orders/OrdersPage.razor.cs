@@ -10,7 +10,7 @@ public partial class OrdersPage
     private bool deleteOpen;
     private OrderResponse? editing;
     private OrderResponse? deleting;
-    private OrderResponse? selected;
+    private OrderResponse? viewing;
 
     [Inject]
     private GetOrdersHandler GetOrders { get; set; } = default!;
@@ -23,13 +23,9 @@ public partial class OrdersPage
     protected override Task<Result<IReadOnlyList<OrderResponse>>> LoadAsync(CancellationToken cancellationToken) =>
         GetOrders.HandleAsync(cancellationToken);
 
-    private Task RefreshAsync()
-    {
-        selected = null;
-        return ReloadAsync();
-    }
+    private void OpenDetail(OrderResponse order) => viewing = order;
 
-    private void OnSelectionChanged(IReadOnlyCollection<OrderResponse> items) => selected = items.FirstOrDefault();
+    private void CloseDetail() => viewing = null;
 
     private void OpenCreate()
     {

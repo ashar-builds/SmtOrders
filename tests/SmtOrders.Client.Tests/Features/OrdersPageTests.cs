@@ -74,15 +74,15 @@ public sealed class OrdersPageTests : ClientComponentTests
     }
 
     [TestMethod]
-    public void SelectingARow_ShowsTheOrderTreeWithBoardsAndComponents()
+    public void View_ShowsTheOrderTreeWithBoardsAndComponents()
     {
         var cut = RenderLoaded();
 
-        cut.FindAll("table tbody tr")[0].Click();
+        cut.Find("button[aria-label='View Batch 42']").Click();
 
         cut.WaitForAssertion(() =>
         {
-            var detail = cut.Find("[data-testid=order-detail]").TextContent;
+            var detail = Hosts.Find("[data-testid=order-detail]").TextContent;
             StringAssert.Contains(detail, "Batch 42");
             StringAssert.Contains(detail, "Boards (2)");
             StringAssert.Contains(detail, "Main control board");

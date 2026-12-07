@@ -6,15 +6,14 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-semibold">Orders</h1>
-            <p class="text-sm text-muted-foreground">Orders select boards. Deleting an order releases its boards, it never deletes them.</p>
+            <p class="text-sm text-muted-foreground">Orders select boards.</p>
         </div>
         <BbButton OnClick="OpenCreate"><LucideIcon Name="plus" Class="h-4 w-4" /> New order</BbButton>
     </div>
 
-    <AsyncListView TItem="OrderResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="RefreshAsync"
+    <AsyncListView TItem="OrderResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="ReloadAsync"
                    EmptyTitle="No orders yet" EmptyDescription="Create an order by selecting existing boards." EmptyIcon="clipboard-list">
-        <BbDataGrid TData="OrderResponse" Items="context" State="Grid" TableContainerClass="rounded-md border" AriaLabel="Orders" ShowSearch="true"
-                    SelectionMode="DataTableSelectionMode.Single" SelectedItemsChanged="OnSelectionChanged">
+        <BbDataGrid TData="OrderResponse" Items="context" State="Grid" TableContainerClass="rounded-md border" AriaLabel="Orders" ShowSearch="true">
             <Toolbar>
                 <ColumnPicker Columns='new[] { ("orderDate", "Order date"), ("boards", "Boards") }' State="Grid.Columns" Changed="StateHasChanged" />
             </Toolbar>
@@ -22,9 +21,12 @@
                 <BbDataGridPropertyColumn TData="OrderResponse" TProp="string" Property="@(o => o.Description)" Id="description" Title="Description" Sortable="true" Filterable="true" Hideable="false" />
                 <BbDataGridPropertyColumn TData="OrderResponse" TProp="DateTime" Property="@(o => o.OrderDate.LocalDateTime)" Id="orderDate" Title="Order date" Format="g" Sortable="true" />
                 <BbDataGridPropertyColumn TData="OrderResponse" TProp="int" Property="@(o => o.Boards.Count)" Id="boards" Title="Boards" Sortable="true" />
-                <BbDataGridTemplateColumn TData="OrderResponse" Id="actions" Title="Actions" Width="120px" Hideable="false">
+                <BbDataGridTemplateColumn TData="OrderResponse" Id="actions" Title="Actions" Width="160px" Hideable="false">
                     <ChildContent Context="order">
                         <div class="flex gap-1">
+                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"View {order.Description}")" OnClick="() => OpenDetail(order)">
+                                <LucideIcon Name="eye" Class="h-4 w-4" />
+                            </BbButton>
                             <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {order.Description}")" OnClick="() => OpenEdit(order)">
                                 <LucideIcon Name="pencil" Class="h-4 w-4" />
                             </BbButton>
@@ -37,13 +39,10 @@
             </Columns>
         </BbDataGrid>
     </AsyncListView>
-
-    @if (selected is not null)
-    {
-        <OrderDetail Order="selected" />
-    }
 </div>
 
-<OrderFormDialog @bind-Open="formOpen" Item="editing" Saved="RefreshAsync" />
+<OrderDetail Order="viewing" Closed="CloseDetail" />
 
-<ConfirmDeleteDialog @bind-Open="deleteOpen" Title="@DeleteTitle" Description="The boards are not deleted, only released from this order." OnConfirm="DeleteAsync" Deleted="RefreshAsync" />
+<OrderFormDialog @bind-Open="formOpen" Item="editing" Saved="ReloadAsync" />
+
+<ConfirmDeleteDialog @bind-Open="deleteOpen" Title="@DeleteTitle" Description="The boards are not deleted, only released from this order." OnConfirm="DeleteAsync" Deleted="ReloadAsync" />

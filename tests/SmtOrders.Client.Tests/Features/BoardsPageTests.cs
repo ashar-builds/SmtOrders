@@ -69,15 +69,15 @@ public sealed class BoardsPageTests : ClientComponentTests
     }
 
     [TestMethod]
-    public void SelectingARow_ShowsTheBoardWithItsComponents()
+    public void View_ShowsTheBoardWithItsComponents()
     {
         var cut = RenderLoaded();
 
-        cut.FindAll("table tbody tr")[0].Click();
+        cut.Find("button[aria-label='View Main control board']").Click();
 
         cut.WaitForAssertion(() =>
         {
-            var detail = cut.Find("[data-testid=board-detail]").TextContent;
+            var detail = Hosts.Find("[data-testid=board-detail]").TextContent;
             StringAssert.Contains(detail, "Main control board");
             StringAssert.Contains(detail, "Resistor 10k");
             StringAssert.Contains(detail, "Diode 1N4148");
@@ -231,22 +231,16 @@ public sealed class BoardsPageTests : ClientComponentTests
     }
 
     [TestMethod]
-    public void Delete_AfterConfirmation_DeletesReloadsAndClearsTheDetail()
+    public void Delete_AfterConfirmation_DeletesAndReloads()
     {
         var cut = RenderLoaded();
         Server.Respond(HttpMethod.Delete, $"/api/boards/{PowerBoardId}", HttpStatusCode.NoContent);
-        cut.FindAll("table tbody tr")[0].Click();
-        cut.WaitForAssertion(() => Assert.IsNotNull(cut.Find("[data-testid=board-detail]")));
 
         cut.Find("button[aria-label='Delete Power board']").Click();
         Hosts.WaitForElement("[role=alertdialog]");
         Hosts.Find("[role=alertdialog] button:contains('Delete')").Click();
 
-        cut.WaitForAssertion(() =>
-        {
-            Assert.HasCount(2, Server.RequestsTo(HttpMethod.Get, "/api/boards"));
-            Assert.IsEmpty(cut.FindAll("[data-testid=board-detail]"));
-        });
+        cut.WaitForAssertion(() => Assert.HasCount(2, Server.RequestsTo(HttpMethod.Get, "/api/boards")));
     }
 
     private async Task SetValidForm()

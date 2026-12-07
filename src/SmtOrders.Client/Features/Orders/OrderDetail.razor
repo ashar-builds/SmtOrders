@@ -1,31 +1,41 @@
 @using SmtOrders.Contracts.Orders
 
-<BbCard data-testid="order-detail">
-    <BbCardHeader>
-        <BbCardTitle>@Order.Description</BbCardTitle>
-        <BbCardDescription>Placed @Order.OrderDate.LocalDateTime.ToString("g")</BbCardDescription>
-    </BbCardHeader>
-    <BbCardContent>
-        <p class="mb-2 text-sm font-medium">Boards (@Order.Boards.Count)</p>
-        <ul class="space-y-3 text-sm">
-            @foreach (var board in Order.Boards)
-            {
-                <li>
-                    <span class="font-medium">@board.Description</span>
-                    <span class="text-muted-foreground">@board.Length.ToString("0.###") mm by @board.Width.ToString("0.###") mm</span>
-                    <ul class="mt-1 list-disc pl-5">
-                        @foreach (var component in board.Components)
-                        {
-                            <li>@component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span></li>
-                        }
-                    </ul>
-                </li>
-            }
-        </ul>
-    </BbCardContent>
-</BbCard>
+<BbDialog Open="Order is not null" OpenChanged="OnOpenChangedAsync">
+    <BbDialogContent data-testid="order-detail">
+        @if (Order is not null)
+        {
+            <BbDialogHeader Class="min-w-0 pr-6">
+                <BbDialogTitle Class="wrap-anywhere">@Order.Description</BbDialogTitle>
+                <BbDialogDescription>Placed @Order.OrderDate.LocalDateTime.ToString("g")</BbDialogDescription>
+            </BbDialogHeader>
+            <div class="max-h-[60vh] min-w-0 overflow-y-auto wrap-anywhere">
+                <p class="mb-2 text-sm font-medium">Boards (@Order.Boards.Count)</p>
+                <ul class="space-y-3 text-sm">
+                    @foreach (var board in Order.Boards)
+                    {
+                        <li>
+                            <span class="font-medium">@board.Description</span>
+                            <span class="text-muted-foreground">@board.Length.ToString("0.###") mm by @board.Width.ToString("0.###") mm</span>
+                            <ul class="mt-1 list-disc pl-5">
+                                @foreach (var component in board.Components)
+                                {
+                                    <li>@component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span></li>
+                                }
+                            </ul>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </BbDialogContent>
+</BbDialog>
 
 @code {
-    [Parameter, EditorRequired]
-    public OrderResponse Order { get; set; } = default!;
+    [Parameter]
+    public OrderResponse? Order { get; set; }
+
+    [Parameter]
+    public EventCallback Closed { get; set; }
+
+    private Task OnOpenChangedAsync(bool open) => open ? Task.CompletedTask : Closed.InvokeAsync();
 }
