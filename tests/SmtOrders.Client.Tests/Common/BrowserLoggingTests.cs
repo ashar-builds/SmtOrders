@@ -1,0 +1,93 @@
+using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using SmtOrders.Client.Common.Logging;
+using SmtOrders.Client.Features.Components;
+using SmtOrders.Client.Tests.Support;
+
+namespace SmtOrders.Client.Tests.Common;
+
+[TestClass]
+public sealed class BrowserLoggingTests
+{
+    private readonly List<string> reports = [];
+
+    private readonly List<string> fatalReports = [];
+
+    private ILogger Logger()
+    {
+        using var provider = new RedactedErrorLoggerProvider(reports.Add, fatalReports.Add);
+        return provider.CreateLogger("Renderer");
+    }
+
+    private static InvalidOperationException Thrown()
+    {
+        try
+        {
+            try
+            {
+                throw new ArgumentException("secret-inner https://api.example/orders/42");
+            }
+            catch (ArgumentException inner)
+            {
+                throw new InvalidOperationException("secret-outer typed by the user", inner);
+            }
+        }
+        catch (InvalidOperationException outer)
+        {
+            return outer;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(LogLevel.Error)]
+    [DataRow(LogLevel.Critical)]
+    public void Errors_ReportTheTypesAndStackTraceWithoutAnyMessageOrValue(LogLevel level)
+    {
+        var failure = Thrown();
+
+        Logger().Log(level, new EventId(100), "secret-state", failure, (state, error) => $"{state} {error!.Message}");
+
+        var written = Assert.ContainsSingle(level == LogLevel.Critical ? fatalReports : reports);
+        Assert.IsEmpty(level == LogLevel.Critical ? reports : fatalReports);
+        Assert.DoesNotContain('\n', written);
+        StringAssert.Contains(written, $"{level}: Renderer[100]");
+        StringAssert.Contains(written, typeof(InvalidOperationException).FullName);
+        StringAssert.Contains(written, typeof(ArgumentException).FullName);
+        StringAssert.Contains(written, nameof(Thrown));
+        Assert.DoesNotContain("secret", written);
+        Assert.DoesNotContain("api.example", written);
+    }
+
+    [TestMethod]
+    [DataRow(LogLevel.Trace)]
+    [DataRow(LogLevel.Debug)]
+    [DataRow(LogLevel.Information)]
+    [DataRow(LogLevel.Warning)]
+    public void LowerLevels_WriteNothing(LogLevel level)
+    {
+        var logger = Logger();
+
+        logger.Log(level, new EventId(1), "secret-state", null, (state, _) => state);
+
+        Assert.IsFalse(logger.IsEnabled(level));
+        Assert.IsEmpty(reports);
+        Assert.IsEmpty(fatalReports);
+    }
+
+    [TestMethod]
+    public async Task ApiRequests_AreNotLogged()
+    {
+        using var server = new FakeApiServer();
+        server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "[]");
+        var services = new ServiceCollection().AddClientUnderTest(server);
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace));
+        await using var provider = services.BuildServiceProvider();
+
+        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(CancellationToken.None);
+
+        var categories = provider.GetFakeLogCollector().GetSnapshot().Select(record => record.Category ?? string.Empty);
+        Assert.IsFalse(categories.Any(category => category.StartsWith("System.Net.Http", StringComparison.Ordinal)));
+        Assert.ContainsSingle(server.Requests);
+    }
+}

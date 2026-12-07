@@ -42,6 +42,7 @@ public static class ApiClientServiceCollectionExtensions
     private static void AddApiClient<TApi>(this IServiceCollection services, RefitSettings settings)
         where TApi : class =>
         services.AddRefitGeneratedClient<TApi>(settings)
+            .RemoveAllLoggers()
             .ConfigureHttpClient((provider, client) =>
                 client.BaseAddress = new Uri(provider.GetRequiredService<IOptions<ApiOptions>>().Value.BaseAddress));
 }

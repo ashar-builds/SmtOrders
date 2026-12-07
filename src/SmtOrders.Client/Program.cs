@@ -5,10 +5,16 @@ using Microsoft.Extensions.Options;
 using SmtOrders.Client;
 using SmtOrders.Client.Common.Api;
 using SmtOrders.Client.Common.Handlers;
+using SmtOrders.Client.Common.Logging;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
+
+if (!builder.HostEnvironment.IsDevelopment())
+{
+    builder.Logging.ClearProviders().AddProvider(new RedactedErrorLoggerProvider(Console.WriteLine, Console.Error.WriteLine));
+}
 
 builder.Services.AddApiOptions(builder.Configuration);
 builder.Services.AddApiClients();
