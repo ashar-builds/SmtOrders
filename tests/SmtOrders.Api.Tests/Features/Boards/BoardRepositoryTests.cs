@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Boards;
 using SmtOrders.Api.Tests.Support;
 

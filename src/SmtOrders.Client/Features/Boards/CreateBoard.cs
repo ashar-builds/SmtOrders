@@ -1,8 +1,7 @@
-using Microsoft.Extensions.Logging;
 using SmtOrders.Client.Common.Api;
 using SmtOrders.Client.Common.Handlers;
-using SmtOrders.Contracts.Common;
 using SmtOrders.Contracts.Boards;
+using SmtOrders.Contracts.Common;
 using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Client.Features.Boards;

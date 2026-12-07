@@ -1,5 +1,3 @@
-using SmtOrders.Api.Domain;
-using SmtOrders.Api.Features.Orders;
 using SmtOrders.Api.Tests.Support;
 using SmtOrders.Contracts.Common;
 using SmtOrders.Contracts.Orders;

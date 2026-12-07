@@ -2,7 +2,6 @@ using System.Numerics;
 using BlazorBlueprint.Components;
 using BlazorBlueprint.Primitives;
 using Bunit;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace SmtOrders.Client.Tests.Support;

@@ -1,11 +1,7 @@
 using System.Net;
 using System.Text.Json;
-using SmtOrders.Api.Domain;
 using SmtOrders.Api.Tests.Support;
-using SmtOrders.Contracts.Boards;
 using SmtOrders.Contracts.Common;
-using SmtOrders.Contracts.Components;
-using SmtOrders.Contracts.Orders;
 
 namespace SmtOrders.Api.Tests.Http;
 

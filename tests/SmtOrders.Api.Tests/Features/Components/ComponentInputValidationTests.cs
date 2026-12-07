@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using SmtOrders.Api.Features.Boards;
 using SmtOrders.Api.Features.Components;
 using SmtOrders.Api.Tests.Support;
 using SmtOrders.Contracts.Common;

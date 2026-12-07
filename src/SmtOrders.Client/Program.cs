@@ -1,7 +1,6 @@
 using BlazorBlueprint.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SmtOrders.Client;
 using SmtOrders.Client.Common.Api;

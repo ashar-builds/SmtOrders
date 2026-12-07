@@ -15,7 +15,6 @@ public sealed class OrderHandlerTests(TestContext testContext) : HandlerTestBase
     {
         var entityId = Guid.CreateVersion7();
         var boardId = Guid.CreateVersion7();
-        var date = new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero);
         Server.Respond(HttpMethod.Get, "/api/orders", HttpStatusCode.OK, Json.List(Json.Order(entityId, "Batch 42", "2026-12-04T08:00:00+00:00", Json.Board(boardId, "Main", 120.5m, 80m))));
 
         var result = await Handler<GetOrdersHandler>().HandleAsync(CancellationToken);

@@ -1,6 +1,6 @@
 using Refit;
-using SmtOrders.Contracts.Components;
 using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Components;
 
 namespace SmtOrders.Client.Features.Components;
 

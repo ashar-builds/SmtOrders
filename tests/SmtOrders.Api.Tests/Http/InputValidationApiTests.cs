@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using SmtOrders.Api.Tests.Support;
 
 namespace SmtOrders.Api.Tests.Http;

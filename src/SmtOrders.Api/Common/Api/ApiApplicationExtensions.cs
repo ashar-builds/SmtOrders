@@ -1,7 +1,7 @@
 using Scalar.AspNetCore;
+using Serilog;
 using SmtOrders.Api.Common.Health;
 using SmtOrders.Api.Common.Logging;
-using Serilog;
 
 namespace SmtOrders.Api.Common.Api;
 

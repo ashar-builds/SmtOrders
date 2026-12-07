@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using SmtOrders.Client.Common.Api;
 using SmtOrders.Client.Common.Handlers;
 using SmtOrders.Contracts.Components;

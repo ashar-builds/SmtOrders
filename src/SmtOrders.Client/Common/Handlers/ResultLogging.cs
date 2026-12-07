@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Client.Common.Handlers;

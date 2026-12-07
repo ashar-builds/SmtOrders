@@ -1,6 +1,6 @@
 using Refit;
-using SmtOrders.Contracts.Orders;
 using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Orders;
 
 namespace SmtOrders.Client.Features.Orders;
 

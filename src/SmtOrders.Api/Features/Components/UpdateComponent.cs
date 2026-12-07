@@ -1,5 +1,4 @@
 using SmtOrders.Api.Common.Handlers;
-using SmtOrders.Api.Domain;
 using SmtOrders.Contracts.Common;
 using SmtOrders.Contracts.Components;
 using SmtOrders.Contracts.Results;
