@@ -13,4 +13,5 @@ src/SmtOrders.Client/wwwroot/appsettings.Development.json
 *.user
 Task_New_EN.pdf
 README.md
+docs
 requests.http

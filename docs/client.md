@@ -1,0 +1,50 @@
+# Web client
+
+A standalone Blazor WebAssembly app with a sidebar and one page each for orders, boards and components.
+
+## What the UI does
+
+- **Tables** have search, sorting and paging (5 rows by default). Columns can be hidden, except Description and Actions.
+- **Actions** on a row are view, edit and delete. View (the eye icon, on orders and boards) opens the full details in a popup.
+- **Forms** open in a dialog. Required fields are marked `*`, errors appear as you type, and Save stays disabled until the form is valid.
+- **Progress** is shown on Save and Delete, which ignore repeat clicks.
+- **Selections** mirror the API: a board picks existing components, an order picks existing boards.
+- **Sidebar** collapses to icons with tooltips, and becomes a drawer on small screens.
+
+## Structure
+
+```
+src/SmtOrders.Client
+├── Program.cs                      composition root
+├── Common/
+│   ├── Api/                        Refit registration, JSON context, ApiResponseMapper
+│   ├── Components/                 shared dialogs, list and form base classes, column picker
+│   ├── Forms/                      request validation and submission
+│   ├── Handlers/                   IHandler, registration, result logging
+│   ├── Layout/                     MainLayout
+│   ├── Logging/                    RedactedErrorLoggerProvider
+│   ├── Options/                    ApiOptions
+│   └── Results/                    client-side error types
+├── Features/
+│   ├── Orders/                     API interface, handlers, page, dialogs
+│   ├── Boards/                     same shape
+│   └── Components/                 same shape
+├── Styles/app.css                  Tailwind input
+└── wwwroot/                        index.html, appsettings.json
+```
+
+## Conventions
+
+- Pages only render and call handlers; handlers return the same `Result<T>` as the API.
+- `ApiResponseMapper` is the one place that turns an HTTP response into a value or an error.
+- Forms validate with the attributes from the contracts project, so client and API cannot disagree.
+- JSON uses a source-generated context, which is safe when the published app is trimmed.
+- Pages and dialogs cancel their requests when they close.
+
+## Browser console
+
+Individual HTTP requests are never logged. Outside development only errors are printed, as the error type and stack trace without messages or values. The browser still reports failed requests itself.
+
+## Styling
+
+The build downloads a pinned, checksum-verified Tailwind CLI into `tools/tailwind/` and generates `wwwroot/css/app.css`. Neither is committed, and Node is not needed.
