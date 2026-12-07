@@ -31,7 +31,7 @@ public sealed class BoardRequestValidationTests
 
     [TestMethod]
     [DataRow("0.001")]
-    [DataRow("999999999999999.999")]
+    [DataRow("1000")]
     public void CreateBoardRequest_DimensionsAtLimits_AreValid(string dimension) =>
         Assert.IsEmpty(ValidationAssert.InvalidMembers(Create(length: dimension, width: dimension)));
 
@@ -39,6 +39,7 @@ public sealed class BoardRequestValidationTests
     [DataRow("0")]
     [DataRow("-1")]
     [DataRow("0.0001")]
+    [DataRow("1000.001")]
     [DataRow("1000000000000000")]
     public void CreateBoardRequest_DimensionOutsideLimits_ReportsLengthAndWidth(string dimension)
     {

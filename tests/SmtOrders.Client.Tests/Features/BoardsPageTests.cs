@@ -147,8 +147,8 @@ public sealed class BoardsPageTests : ClientComponentTests
 
         Hosts.WaitForAssertion(() =>
         {
-            StringAssert.Contains(Hosts.Markup, "The field Length must be between 0.001 and 999999999999999.999.");
-            StringAssert.Contains(Hosts.Markup, "The field Width must be between 0.001 and 999999999999999.999.");
+            StringAssert.Contains(Hosts.Markup, "The field Length must be between 0.001 and 1000.");
+            StringAssert.Contains(Hosts.Markup, "The field Width must be between 0.001 and 1000.");
         });
     }
 

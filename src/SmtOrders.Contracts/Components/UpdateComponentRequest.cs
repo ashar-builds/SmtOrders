@@ -11,7 +11,7 @@ public sealed record UpdateComponentRequest
     [Required, MaxLength(DomainRules.DescriptionMaxLength)]
     public required string Description { get; init; }
 
-    /// <summary>The new number of this component placed on the board.</summary>
+    /// <summary>The new quantity recorded for the component.</summary>
     [Quantity]
     public required int Quantity { get; init; }
 }

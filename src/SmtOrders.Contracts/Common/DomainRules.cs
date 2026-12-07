@@ -10,7 +10,9 @@ public static class DomainRules
 
     public const string MinimumDimension = "0.001";
 
-    public const string MaximumDimension = "999999999999999.999";
+    public const string MaximumDimension = "1000";
 
     public const int MinimumQuantity = 1;
+
+    public const int MaximumQuantity = 100_000;
 }

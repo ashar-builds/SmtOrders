@@ -122,13 +122,14 @@ public sealed class OpenApiDocumentTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Document_ComponentRequest_DescribesMinimumQuantityAndAsksForNoBoard()
+    public async Task Document_ComponentRequest_DescribesTheQuantityRangeAndAsksForNoBoard()
     {
         var schemas = await LoadSchemasAsync();
 
         var properties = schemas.GetProperty("CreateComponentRequest").GetProperty("properties");
 
         Assert.AreEqual(DomainRules.MinimumQuantity, properties.GetProperty("quantity").GetProperty("minimum").GetInt32());
+        Assert.AreEqual(DomainRules.MaximumQuantity, properties.GetProperty("quantity").GetProperty("maximum").GetInt32());
         CollectionAssert.AreEquivalent(new[] { "description", "quantity" }, properties.EnumerateObject().Select(property => property.Name).ToArray());
     }
 

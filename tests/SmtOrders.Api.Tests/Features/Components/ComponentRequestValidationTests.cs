@@ -21,9 +21,25 @@ public sealed class ComponentRequestValidationTests
 
     [TestMethod]
     [DataRow(1)]
-    [DataRow(int.MaxValue)]
-    public void CreateComponentRequest_QuantityWithinLimits_IsValid(int quantity) =>
+    [DataRow(100_000)]
+    public void ComponentRequests_QuantityWithinLimits_AreValid(int quantity)
+    {
         Assert.IsEmpty(ValidationAssert.InvalidMembers(Create(quantity: quantity)));
+        Assert.IsEmpty(ValidationAssert.InvalidMembers(Update(quantity: quantity)));
+    }
+
+    [TestMethod]
+    [DataRow(100_001)]
+    [DataRow(int.MaxValue)]
+    public void ComponentRequests_QuantityAboveMaximum_AreInvalid(int quantity)
+    {
+        CollectionAssert.AreEqual(
+            new[] { nameof(CreateComponentRequest.Quantity) },
+            ValidationAssert.InvalidMembers(Create(quantity: quantity)).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { nameof(UpdateComponentRequest.Quantity) },
+            ValidationAssert.InvalidMembers(Update(quantity: quantity)).ToArray());
+    }
 
     [TestMethod]
     [DataRow(0)]
