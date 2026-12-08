@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Orders;
@@ -20,7 +21,7 @@ public sealed class GetOrdersHandlerTests(TestContext testContext)
         var second = TestData.NewOrder("Second", shared);
         repository.GetAllWithBoardsAndComponentsAsync(CancellationToken).Returns(new List<Order> { first, second });
 
-        var result = await new GetOrdersHandler(repository).HandleAsync(CancellationToken);
+        var result = await new GetOrdersHandler(repository, NullLogger<GetOrdersHandler>.Instance).HandleAsync(CancellationToken);
 
         var responses = ResultAssert.Succeeded(result);
         Assert.HasCount(2, responses);
@@ -36,7 +37,7 @@ public sealed class GetOrdersHandlerTests(TestContext testContext)
     {
         repository.GetAllWithBoardsAndComponentsAsync(CancellationToken).Returns(new List<Order>());
 
-        var result = await new GetOrdersHandler(repository).HandleAsync(CancellationToken);
+        var result = await new GetOrdersHandler(repository, NullLogger<GetOrdersHandler>.Instance).HandleAsync(CancellationToken);
 
         Assert.IsEmpty(ResultAssert.Succeeded(result));
     }

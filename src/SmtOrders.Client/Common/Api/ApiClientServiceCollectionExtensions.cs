@@ -25,6 +25,7 @@ public static class ApiClientServiceCollectionExtensions
     {
         var settings = new RefitSettings(new SystemTextJsonContentSerializer(CreateJsonOptions()));
 
+        services.AddTransient<RequestTracingHandler>();
         services.AddApiClient<IComponentsApi>(settings);
         services.AddApiClient<IBoardsApi>(settings);
         services.AddApiClient<IOrdersApi>(settings);
@@ -43,6 +44,7 @@ public static class ApiClientServiceCollectionExtensions
         where TApi : class =>
         services.AddRefitGeneratedClient<TApi>(settings)
             .RemoveAllLoggers()
+            .AddHttpMessageHandler<RequestTracingHandler>()
             .ConfigureHttpClient((provider, client) =>
                 client.BaseAddress = new Uri(provider.GetRequiredService<IOptions<ApiOptions>>().Value.BaseAddress));
 }

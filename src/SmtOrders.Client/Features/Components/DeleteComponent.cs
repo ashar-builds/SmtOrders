@@ -7,5 +7,5 @@ namespace SmtOrders.Client.Features.Components;
 public sealed class DeleteComponentHandler(IComponentsApi api, ILogger<DeleteComponentHandler> logger) : IHandler
 {
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken) =>
-        (await api.DeleteComponentAsync(id, cancellationToken).ToResultAsync()).Logged(logger, "Deleting a component");
+        (await api.DeleteComponentAsync(id, cancellationToken).ToResultAsync(logger)).Logged(logger, "Deleting a component");
 }

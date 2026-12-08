@@ -11,10 +11,15 @@ public sealed partial class UpdateBoardHandler(
     IComponentRepository components,
     ILogger<UpdateBoardHandler> logger) : IHandler
 {
+    private const string Operation = "Updating a board";
+
     public async Task<Result<IdResponse>> HandleAsync(Guid id, UpdateBoardRequest request, CancellationToken cancellationToken)
     {
+        logger.Started(Operation);
+
         if (InputGuard.Combine(InputGuard.Id(id, nameof(id)), InputGuard.Request(request)) is { } invalid)
         {
+            logger.InvalidInput(Operation, invalid.Reasons);
             return invalid;
         }
 
@@ -22,6 +27,7 @@ public sealed partial class UpdateBoardHandler(
 
         if (board is null)
         {
+            logger.NotFound(Operation, id);
             return BoardErrors.NotFound(id);
         }
 
@@ -30,6 +36,7 @@ public sealed partial class UpdateBoardHandler(
 
         if (missing.Count > 0)
         {
+            logger.MissingSelection(Operation, missing);
             return ComponentErrors.NotFound(missing);
         }
 
@@ -37,6 +44,7 @@ public sealed partial class UpdateBoardHandler(
         board.Length = request.Length;
         board.Width = request.Width;
         board.ReplaceComponents(selected);
+        logger.Saving(Operation);
         await boards.SaveChangesAsync(cancellationToken);
 
         LogBoardUpdated(board.Id, selected.Count);

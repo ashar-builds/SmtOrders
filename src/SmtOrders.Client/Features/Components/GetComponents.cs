@@ -8,5 +8,5 @@ namespace SmtOrders.Client.Features.Components;
 public sealed class GetComponentsHandler(IComponentsApi api, ILogger<GetComponentsHandler> logger) : IHandler
 {
     public async Task<Result<IReadOnlyList<ComponentResponse>>> HandleAsync(CancellationToken cancellationToken) =>
-        (await api.GetComponentsAsync(cancellationToken).ToResultAsync()).Logged(logger, "Loading the components");
+        (await api.GetComponentsAsync(cancellationToken).ToResultAsync(logger)).Logged(logger, "Loading the components");
 }

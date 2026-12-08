@@ -28,7 +28,7 @@ public sealed class DeleteBoardHandlerTests(TestContext testContext)
         Assert.AreEqual(Unit.Value, ResultAssert.Succeeded(result));
         repository.Received(1).Remove(board);
         await repository.Received(1).SaveChangesAsync(CancellationToken);
-        Assert.AreEqual(LogLevel.Information, Assert.ContainsSingle(logger.Collector.GetSnapshot()).Level);
+        Assert.AreEqual(LogLevel.Information, Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information)).Level);
     }
 
     [TestMethod]
@@ -61,7 +61,7 @@ public sealed class DeleteBoardHandlerTests(TestContext testContext)
 
         repository.DidNotReceive().Remove(Arg.Any<Board>());
         await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Warning, record.Level);
         Assert.Contains(board.Id.ToString(), record.Message);
     }

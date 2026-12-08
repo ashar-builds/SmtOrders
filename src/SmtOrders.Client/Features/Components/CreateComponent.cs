@@ -9,5 +9,5 @@ namespace SmtOrders.Client.Features.Components;
 public sealed class CreateComponentHandler(IComponentsApi api, ILogger<CreateComponentHandler> logger) : IHandler
 {
     public async Task<Result<IdResponse>> HandleAsync(CreateComponentRequest request, CancellationToken cancellationToken) =>
-        (await api.CreateComponentAsync(request, cancellationToken).ToResultAsync()).Logged(logger, "Creating a component");
+        (await api.CreateComponentAsync(request, cancellationToken).ToResultAsync(logger)).Logged(logger, "Creating a component");
 }

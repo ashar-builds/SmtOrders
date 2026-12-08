@@ -8,11 +8,19 @@ public static partial class ResultLogging
     {
         if (result.Value is ResultError error)
         {
-            LogFailed(logger, operation, error.GetType().Name, error.Title);
+            var errorType = error.GetType().Name;
+            LogFailed(logger, operation, errorType, error.Title);
+        }
+        else
+        {
+            LogSucceeded(logger, operation);
         }
 
         return result;
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Operation} succeeded")]
+    private static partial void LogSucceeded(ILogger logger, string operation);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Operation} failed with {ErrorType}: {Title}")]
     private static partial void LogFailed(ILogger logger, string operation, string errorType, string title);

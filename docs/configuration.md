@@ -37,3 +37,25 @@ To run the client against a different API address, add `wwwroot/appsettings.Deve
 ## API logging
 
 Serilog writes to the console and to `logs/smt-orders-<date>.log`, keeping 14 days. Levels and sinks are set under `Serilog` in `appsettings.json`.
+
+### Following one request
+
+Every line written while a request runs carries its request ID in square brackets. The web client creates the ID and sends it as `X-Request-ID`; other callers may send their own (letters, digits, `-` and `_`, up to 64 characters), otherwise the API creates one. The response returns it, so search the log for that value:
+
+```
+[INF] [01a2...] ...RequestIdMiddleware: HTTP DELETE /api/components/{id} started
+[DBG] [01a2...] ...DeleteComponentHandler: Deleting a component started
+[WRN] [01a2...] ...DeleteComponentHandler: Component {id} was not deleted because it is used by 1 boards
+[WRN] [01a2...] ...RequestLoggingMiddleware: HTTP DELETE /api/components/{id} responded 409
+```
+
+### Levels
+
+| Level | Used for |
+|---|---|
+| Debug (development only) | handler start, saving, health checks, CORS preflights |
+| Information | a request arriving and completing, and what it changed or returned |
+| Warning | rejected requests: invalid input, not found, in use, any other 4xx |
+| Error | unhandled exceptions and 5xx responses |
+
+Descriptions and other typed values are never logged.

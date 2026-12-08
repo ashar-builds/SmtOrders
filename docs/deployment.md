@@ -14,7 +14,7 @@ To block merging a failing pull request, make `Build and test` a required status
 The host runs Windows IIS and supports .NET only up to 10, so the API is published self-contained and Docker is not used.
 
 - **API job:** applies migrations to the hosted database, publishes `win-x86`, writes the production settings and uploads with Web Deploy. A failed migration stops the job before anything is uploaded.
-- **Client job:** writes the API address into the client settings, publishes and uploads. Files no longer in the build are deleted from the site.
+- **Client job:** runs after the API job, so a new client never meets an older API. It writes the API address into the client settings, publishes and uploads. Files no longer in the build are deleted from the site.
 
 ### One-time setup
 

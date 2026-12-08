@@ -8,5 +8,5 @@ namespace SmtOrders.Client.Features.Orders;
 public sealed class GetOrdersHandler(IOrdersApi api, ILogger<GetOrdersHandler> logger) : IHandler
 {
     public async Task<Result<IReadOnlyList<OrderResponse>>> HandleAsync(CancellationToken cancellationToken) =>
-        (await api.GetOrdersAsync(cancellationToken).ToResultAsync()).Logged(logger, "Loading the orders");
+        (await api.GetOrdersAsync(cancellationToken).ToResultAsync(logger)).Logged(logger, "Loading the orders");
 }

@@ -14,6 +14,7 @@ public static class ApiServiceCollectionExtensions
         services.AddControllers(RestrictToApplicationJson)
             .AddJsonOptions(options => ApiJson.Configure(options.JsonSerializerOptions));
 
+        services.AddModelValidationLogging();
         services.ConfigureHttpJsonOptions(options => ApiJson.Configure(options.SerializerOptions));
 
         services.AddOpenApi();

@@ -11,7 +11,11 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-if (!builder.HostEnvironment.IsDevelopment())
+if (builder.HostEnvironment.IsDevelopment())
+{
+    builder.Logging.AddFilter("SmtOrders", LogLevel.Debug);
+}
+else
 {
     builder.Logging.ClearProviders().AddProvider(new RedactedErrorLoggerProvider(Console.WriteLine, Console.Error.WriteLine));
 }
@@ -25,5 +29,7 @@ builder.Services.AddBlazorBlueprintComponents();
 var host = builder.Build();
 
 await host.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
+
+host.Services.GetRequiredService<ILogger<App>>().Started(builder.HostEnvironment.Environment);
 
 await host.RunAsync();

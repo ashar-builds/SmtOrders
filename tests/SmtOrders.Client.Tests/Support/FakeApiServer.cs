@@ -3,7 +3,7 @@ using System.Text;
 
 namespace SmtOrders.Client.Tests.Support;
 
-internal sealed record RecordedRequest(HttpMethod Method, string PathAndQuery, string? Body, string Origin);
+internal sealed record RecordedRequest(HttpMethod Method, string PathAndQuery, string? Body, string Origin, string? RequestId);
 
 internal sealed class FakeApiServer : HttpMessageHandler
 {
@@ -63,7 +63,8 @@ internal sealed class FakeApiServer : HttpMessageHandler
 
         lock (requests)
         {
-            requests.Add(new RecordedRequest(request.Method, pathAndQuery, body, request.RequestUri.GetLeftPart(UriPartial.Authority)));
+            var requestId = request.Headers.TryGetValues("X-Request-ID", out var values) ? values.Single() : null;
+            requests.Add(new RecordedRequest(request.Method, pathAndQuery, body, request.RequestUri.GetLeftPart(UriPartial.Authority), requestId));
         }
 
         var route = routes.FirstOrDefault(candidate => candidate.Method == request.Method && candidate.Path == pathAndQuery);

@@ -1,4 +1,5 @@
 using BlazorBlueprint.Primitives.DataGrid;
+using SmtOrders.Client.Common.Logging;
 using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Client.Common.Components;
@@ -25,19 +26,24 @@ public abstract class ListPageBase<TItem> : CancellableComponentBase
 
         try
         {
+            Logger.ListLoading();
             var result = await LoadAsync(CancellationToken);
 
             if (result.Value is ResultError error)
             {
                 LoadError = error;
+                var errorType = error.GetType().Name;
+                Logger.ListFailed(errorType);
             }
             else
             {
                 Items = result.Match(items => items, _ => []);
+                Logger.ListLoaded(Items.Count);
             }
         }
         catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
         {
+            Logger.ListCancelled();
             return;
         }
 

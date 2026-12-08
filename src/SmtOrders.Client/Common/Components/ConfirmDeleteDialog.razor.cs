@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using SmtOrders.Client.Common.Logging;
 using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Client.Common.Components;
@@ -41,6 +42,7 @@ public partial class ConfirmDeleteDialog : CancellableComponentBase
     {
         if (!Open || deleting)
         {
+            Logger.DeleteIgnored();
             return;
         }
 
@@ -48,11 +50,13 @@ public partial class ConfirmDeleteDialog : CancellableComponentBase
 
         try
         {
+            Logger.DeleteConfirmed();
             var result = await OnConfirm(CancellationToken);
             problem = result.Value as ResultError;
         }
         catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
         {
+            Logger.DialogCancelled();
             return;
         }
         finally
@@ -62,8 +66,14 @@ public partial class ConfirmDeleteDialog : CancellableComponentBase
 
         if (problem is null)
         {
+            Logger.Deleted();
             await OpenChanged.InvokeAsync(false);
             await Deleted.InvokeAsync();
+        }
+        else
+        {
+            var errorType = problem.GetType().Name;
+            Logger.NotDeleted(errorType);
         }
     }
 }

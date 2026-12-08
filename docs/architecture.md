@@ -23,7 +23,7 @@ src/SmtOrders.Api
 │   ├── Controllers/                ApiControllerBase, problem response attributes
 │   ├── Handlers/                   IHandler, registration, InputGuard, Selection
 │   ├── Health/                     liveness and readiness checks
-│   ├── Logging/                    Serilog setup
+│   ├── Logging/                    Serilog setup, request IDs
 │   ├── Middleware/                 GlobalExceptionHandler
 │   ├── Options/                    DatabaseOptions, AllowedOriginsOptions
 │   └── Persistence/                AppDbContext, configurations, repository, migrator

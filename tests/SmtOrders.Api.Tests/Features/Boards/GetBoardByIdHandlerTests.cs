@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Boards;
@@ -20,7 +21,7 @@ public sealed class GetBoardByIdHandlerTests(TestContext testContext)
         var board = TestData.NewBoard("Main board", TestData.NewComponent("Capacitor", 3));
         repository.GetDetailsAsync(board.Id, CancellationToken).Returns(board);
 
-        var result = await new GetBoardByIdHandler(repository).HandleAsync(board.Id, CancellationToken);
+        var result = await new GetBoardByIdHandler(repository, NullLogger<GetBoardByIdHandler>.Instance).HandleAsync(board.Id, CancellationToken);
 
         var response = ResultAssert.Succeeded(result);
         Assert.AreEqual(board.Id, response.Id);
@@ -38,7 +39,7 @@ public sealed class GetBoardByIdHandlerTests(TestContext testContext)
         var id = Guid.CreateVersion7();
         repository.GetDetailsAsync(id, CancellationToken).Returns((Board?)null);
 
-        var result = await new GetBoardByIdHandler(repository).HandleAsync(id, CancellationToken);
+        var result = await new GetBoardByIdHandler(repository, NullLogger<GetBoardByIdHandler>.Instance).HandleAsync(id, CancellationToken);
 
         var error = ResultAssert.Failed<BoardResponse, NotFoundError>(result);
         Assert.Contains(id.ToString(), error.Title);

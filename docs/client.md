@@ -22,7 +22,7 @@ src/SmtOrders.Client
 │   ├── Forms/                      request validation and submission
 │   ├── Handlers/                   IHandler, registration, result logging
 │   ├── Layout/                     MainLayout
-│   ├── Logging/                    RedactedErrorLoggerProvider
+│   ├── Logging/                    log messages, redacted production errors
 │   ├── Options/                    ApiOptions
 │   └── Results/                    client-side error types
 ├── Features/
@@ -43,7 +43,9 @@ src/SmtOrders.Client
 
 ## Browser console
 
-Individual HTTP requests are never logged. Outside development only errors are printed, as the error type and stack trace without messages or values. The browser still reports failed requests itself.
+In development the client logs what pages and dialogs do, and one line per API call with its request ID. Search the [API log](configuration.md#following-one-request) for the same ID to see the server's side.
+
+Outside development only errors are printed: the error type, stack trace and, for a failed call, its request ID. Messages and values are left out. The browser still reports failed requests itself.
 
 ## Styling
 

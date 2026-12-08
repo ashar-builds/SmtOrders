@@ -24,7 +24,7 @@ public sealed class ComponentsControllerTests(TestContext testContext)
         var boardId = Guid.CreateVersion7();
         components.GetAllAsync(boardId, CancellationToken).Returns(new List<Component> { TestData.NewComponent() });
 
-        var actionResult = await controller.GetAll(boardId, new GetComponentsHandler(components), CancellationToken);
+        var actionResult = await controller.GetAll(boardId, new GetComponentsHandler(components, NullLogger<GetComponentsHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
         Assert.ContainsSingle(ControllerTestSetup.ValueOf<IReadOnlyList<ComponentResponse>>(actionResult.Result));
@@ -36,7 +36,7 @@ public sealed class ComponentsControllerTests(TestContext testContext)
         var component = TestData.NewComponent("Resistor");
         components.GetAsync(component.Id, CancellationToken).Returns(component);
 
-        var actionResult = await controller.GetById(component.Id, new GetComponentByIdHandler(components), CancellationToken);
+        var actionResult = await controller.GetById(component.Id, new GetComponentByIdHandler(components, NullLogger<GetComponentByIdHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
         Assert.AreEqual("Resistor", ControllerTestSetup.ValueOf<ComponentResponse>(actionResult.Result).Description);
@@ -47,7 +47,7 @@ public sealed class ComponentsControllerTests(TestContext testContext)
     {
         components.GetAsync(Arg.Any<Guid>(), CancellationToken).Returns((Component?)null);
 
-        var actionResult = await controller.GetById(Guid.CreateVersion7(), new GetComponentByIdHandler(components), CancellationToken);
+        var actionResult = await controller.GetById(Guid.CreateVersion7(), new GetComponentByIdHandler(components, NullLogger<GetComponentByIdHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
     }

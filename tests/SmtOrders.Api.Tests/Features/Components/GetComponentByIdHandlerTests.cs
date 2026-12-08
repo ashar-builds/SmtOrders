@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Components;
@@ -20,7 +21,7 @@ public sealed class GetComponentByIdHandlerTests(TestContext testContext)
         var component = TestData.NewComponent("Capacitor", 8);
         repository.GetAsync(component.Id, CancellationToken).Returns(component);
 
-        var result = await new GetComponentByIdHandler(repository).HandleAsync(component.Id, CancellationToken);
+        var result = await new GetComponentByIdHandler(repository, NullLogger<GetComponentByIdHandler>.Instance).HandleAsync(component.Id, CancellationToken);
 
         var response = ResultAssert.Succeeded(result);
         Assert.AreEqual(component.Id, response.Id);
@@ -34,7 +35,7 @@ public sealed class GetComponentByIdHandlerTests(TestContext testContext)
         var id = Guid.CreateVersion7();
         repository.GetAsync(id, CancellationToken).Returns((Component?)null);
 
-        var result = await new GetComponentByIdHandler(repository).HandleAsync(id, CancellationToken);
+        var result = await new GetComponentByIdHandler(repository, NullLogger<GetComponentByIdHandler>.Instance).HandleAsync(id, CancellationToken);
 
         var error = ResultAssert.Failed<ComponentResponse, NotFoundError>(result);
         Assert.Contains(id.ToString(), error.Title);

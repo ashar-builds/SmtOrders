@@ -59,7 +59,7 @@ public sealed class ComponentInputValidationTests(TestContext testContext)
     [TestMethod]
     public async Task GetById_EmptyId_ReturnsValidationErrorAndTouchesNothing()
     {
-        var result = await new GetComponentByIdHandler(repository).HandleAsync(Guid.Empty, CancellationToken);
+        var result = await new GetComponentByIdHandler(repository, NullLogger<GetComponentByIdHandler>.Instance).HandleAsync(Guid.Empty, CancellationToken);
 
         Assert.Contains("empty id", Assert.ContainsSingle(ResultAssert.Failed<ComponentResponse, ValidationError>(result).Reasons));
         Assert.IsEmpty(repository.ReceivedCalls());
@@ -68,7 +68,7 @@ public sealed class ComponentInputValidationTests(TestContext testContext)
     [TestMethod]
     public async Task GetAll_EmptyBoardFilter_ReturnsValidationErrorAndTouchesNothing()
     {
-        var result = await new GetComponentsHandler(repository).HandleAsync(Guid.Empty, CancellationToken);
+        var result = await new GetComponentsHandler(repository, NullLogger<GetComponentsHandler>.Instance).HandleAsync(Guid.Empty, CancellationToken);
 
         Assert.Contains("boardId", Assert.ContainsSingle(ResultAssert.Failed<IReadOnlyList<ComponentResponse>, ValidationError>(result).Reasons));
         Assert.IsEmpty(repository.ReceivedCalls());
@@ -79,7 +79,7 @@ public sealed class ComponentInputValidationTests(TestContext testContext)
     {
         repository.GetAllAsync(null, CancellationToken).Returns([]);
 
-        var result = await new GetComponentsHandler(repository).HandleAsync(null, CancellationToken);
+        var result = await new GetComponentsHandler(repository, NullLogger<GetComponentsHandler>.Instance).HandleAsync(null, CancellationToken);
 
         Assert.IsEmpty(ResultAssert.Succeeded(result));
     }

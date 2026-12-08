@@ -28,7 +28,7 @@ public sealed class DeleteComponentHandlerTests(TestContext testContext)
         Assert.AreEqual(Unit.Value, ResultAssert.Succeeded(result));
         repository.Received(1).Remove(component);
         await repository.Received(1).SaveChangesAsync(CancellationToken);
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Information, record.Level);
         Assert.Contains(component.Id.ToString(), record.Message);
     }
@@ -63,7 +63,7 @@ public sealed class DeleteComponentHandlerTests(TestContext testContext)
 
         repository.DidNotReceive().Remove(Arg.Any<Component>());
         await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Warning, record.Level);
         Assert.Contains(component.Id.ToString(), record.Message);
     }

@@ -5,10 +5,15 @@ namespace SmtOrders.Api.Features.Components;
 
 public sealed partial class DeleteComponentHandler(IComponentRepository repository, ILogger<DeleteComponentHandler> logger) : IHandler
 {
+    private const string Operation = "Deleting a component";
+
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
+        logger.Started(Operation);
+
         if (InputGuard.Id(id, nameof(id)) is { } invalid)
         {
+            logger.InvalidInput(Operation, invalid.Reasons);
             return invalid;
         }
 
@@ -16,6 +21,7 @@ public sealed partial class DeleteComponentHandler(IComponentRepository reposito
 
         if (component is null)
         {
+            logger.NotFound(Operation, id);
             return ComponentErrors.NotFound(id);
         }
 
@@ -26,6 +32,7 @@ public sealed partial class DeleteComponentHandler(IComponentRepository reposito
         }
 
         repository.Remove(component);
+        logger.Saving(Operation);
         await repository.SaveChangesAsync(cancellationToken);
 
         LogComponentDeleted(id);

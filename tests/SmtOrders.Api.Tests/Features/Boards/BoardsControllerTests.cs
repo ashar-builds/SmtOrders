@@ -27,7 +27,7 @@ public sealed class BoardsControllerTests(TestContext testContext)
         var orderId = Guid.CreateVersion7();
         boards.GetAllDetailsAsync(orderId, CancellationToken).Returns(new List<Board> { TestData.NewBoard() });
 
-        var actionResult = await controller.GetAll(orderId, new GetBoardsHandler(boards), CancellationToken);
+        var actionResult = await controller.GetAll(orderId, new GetBoardsHandler(boards, NullLogger<GetBoardsHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
         Assert.ContainsSingle(ControllerTestSetup.ValueOf<IReadOnlyList<BoardResponse>>(actionResult.Result));
@@ -39,7 +39,7 @@ public sealed class BoardsControllerTests(TestContext testContext)
         var board = TestData.NewBoard("Main");
         boards.GetDetailsAsync(board.Id, CancellationToken).Returns(board);
 
-        var actionResult = await controller.GetById(board.Id, new GetBoardByIdHandler(boards), CancellationToken);
+        var actionResult = await controller.GetById(board.Id, new GetBoardByIdHandler(boards, NullLogger<GetBoardByIdHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
         Assert.AreEqual("Main", ControllerTestSetup.ValueOf<BoardResponse>(actionResult.Result).Description);
@@ -50,7 +50,7 @@ public sealed class BoardsControllerTests(TestContext testContext)
     {
         boards.GetDetailsAsync(Arg.Any<Guid>(), CancellationToken).Returns((Board?)null);
 
-        var actionResult = await controller.GetById(Guid.CreateVersion7(), new GetBoardByIdHandler(boards), CancellationToken);
+        var actionResult = await controller.GetById(Guid.CreateVersion7(), new GetBoardByIdHandler(boards, NullLogger<GetBoardByIdHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
     }

@@ -12,10 +12,15 @@ public sealed partial class CreateOrderHandler(
     IBoardRepository boards,
     ILogger<CreateOrderHandler> logger) : IHandler
 {
+    private const string Operation = "Creating an order";
+
     public async Task<Result<IdResponse>> HandleAsync(CreateOrderRequest request, CancellationToken cancellationToken)
     {
+        logger.Started(Operation);
+
         if (InputGuard.Request(request) is { } invalid)
         {
+            logger.InvalidInput(Operation, invalid.Reasons);
             return invalid;
         }
 
@@ -24,6 +29,7 @@ public sealed partial class CreateOrderHandler(
 
         if (missing.Count > 0)
         {
+            logger.MissingSelection(Operation, missing);
             return BoardErrors.NotFound(missing);
         }
 
@@ -31,6 +37,7 @@ public sealed partial class CreateOrderHandler(
         order.ReplaceBoards(selected);
 
         orders.Add(order);
+        logger.Saving(Operation);
         await orders.SaveChangesAsync(cancellationToken);
 
         LogOrderCreated(order.Id, selected.Count);

@@ -9,6 +9,7 @@ public static class ApiApplicationExtensions
 {
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
+        app.UseMiddleware<RequestIdMiddleware>();
         app.UseSerilogRequestLogging(options => options.GetLevel = RequestLogLevel.For);
         app.UseCors(CorsServiceCollectionExtensions.PolicyName);
         app.UseExceptionHandler();

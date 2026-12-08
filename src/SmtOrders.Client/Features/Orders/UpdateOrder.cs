@@ -9,5 +9,5 @@ namespace SmtOrders.Client.Features.Orders;
 public sealed class UpdateOrderHandler(IOrdersApi api, ILogger<UpdateOrderHandler> logger) : IHandler
 {
     public async Task<Result<IdResponse>> HandleAsync(Guid id, UpdateOrderRequest request, CancellationToken cancellationToken) =>
-        (await api.UpdateOrderAsync(id, request, cancellationToken).ToResultAsync()).Logged(logger, "Updating an order");
+        (await api.UpdateOrderAsync(id, request, cancellationToken).ToResultAsync(logger)).Logged(logger, "Updating an order");
 }

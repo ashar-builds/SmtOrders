@@ -60,6 +60,29 @@ public sealed class BrowserLoggingTests
     }
 
     [TestMethod]
+    public void Errors_KeepAWellFormedRequestIdAndNoOtherValue()
+    {
+        var requestId = Guid.CreateVersion7().ToString("N");
+        IReadOnlyList<KeyValuePair<string, object?>> values = [new("Path", "secret-path"), new("RequestId", requestId)];
+
+        Logger().Log(LogLevel.Error, new EventId(1), values, null, (_, _) => "secret-message");
+
+        var written = Assert.ContainsSingle(reports);
+        Assert.Contains($"RequestId={requestId}", written);
+        Assert.DoesNotContain("secret", written);
+    }
+
+    [TestMethod]
+    public void Errors_DropARequestIdThatIsNotInTheExpectedFormat()
+    {
+        IReadOnlyList<KeyValuePair<string, object?>> values = [new("RequestId", "secret typed by someone")];
+
+        Logger().Log(LogLevel.Error, new EventId(1), values, null, (_, _) => string.Empty);
+
+        Assert.DoesNotContain("secret", Assert.ContainsSingle(reports));
+    }
+
+    [TestMethod]
     [DataRow(LogLevel.Trace)]
     [DataRow(LogLevel.Debug)]
     [DataRow(LogLevel.Information)]

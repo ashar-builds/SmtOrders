@@ -7,5 +7,5 @@ namespace SmtOrders.Client.Features.Orders;
 public sealed class DeleteOrderHandler(IOrdersApi api, ILogger<DeleteOrderHandler> logger) : IHandler
 {
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken) =>
-        (await api.DeleteOrderAsync(id, cancellationToken).ToResultAsync()).Logged(logger, "Deleting an order");
+        (await api.DeleteOrderAsync(id, cancellationToken).ToResultAsync(logger)).Logged(logger, "Deleting an order");
 }

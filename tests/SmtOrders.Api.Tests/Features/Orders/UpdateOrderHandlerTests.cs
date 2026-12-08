@@ -55,7 +55,7 @@ public sealed class UpdateOrderHandlerTests(TestContext testContext)
 
         await new UpdateOrderHandler(orders, boards, logger).HandleAsync(order.Id, request, CancellationToken);
 
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Information, record.Level);
         Assert.Contains(order.Id.ToString(), record.Message);
         Assert.Contains("1 boards", record.Message);

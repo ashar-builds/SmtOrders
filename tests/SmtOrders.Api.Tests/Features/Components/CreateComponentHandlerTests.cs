@@ -43,7 +43,7 @@ public sealed class CreateComponentHandlerTests(TestContext testContext)
 
         var result = await new CreateComponentHandler(repository, logger).HandleAsync(request, CancellationToken);
 
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Information, record.Level);
         Assert.Contains(ResultAssert.Succeeded(result).Id.ToString(), record.Message);
     }

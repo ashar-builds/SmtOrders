@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Orders;
@@ -21,7 +22,7 @@ public sealed class GetOrderByIdHandlerTests(TestContext testContext)
         var order = TestData.NewOrder("Batch 42", board);
         repository.GetWithBoardsAndComponentsAsync(order.Id, CancellationToken).Returns(order);
 
-        var result = await new GetOrderByIdHandler(repository).HandleAsync(order.Id, CancellationToken);
+        var result = await new GetOrderByIdHandler(repository, NullLogger<GetOrderByIdHandler>.Instance).HandleAsync(order.Id, CancellationToken);
 
         var response = ResultAssert.Succeeded(result);
         Assert.AreEqual(order.Id, response.Id);
@@ -42,7 +43,7 @@ public sealed class GetOrderByIdHandlerTests(TestContext testContext)
         var id = Guid.CreateVersion7();
         repository.GetWithBoardsAndComponentsAsync(id, CancellationToken).Returns((Order?)null);
 
-        var result = await new GetOrderByIdHandler(repository).HandleAsync(id, CancellationToken);
+        var result = await new GetOrderByIdHandler(repository, NullLogger<GetOrderByIdHandler>.Instance).HandleAsync(id, CancellationToken);
 
         var error = ResultAssert.Failed<OrderResponse, NotFoundError>(result);
         Assert.Contains(id.ToString(), error.Title);

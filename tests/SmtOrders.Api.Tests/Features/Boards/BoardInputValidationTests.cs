@@ -101,7 +101,7 @@ public sealed class BoardInputValidationTests(TestContext testContext)
     [TestMethod]
     public async Task GetById_EmptyId_ReturnsValidationErrorAndTouchesNothing()
     {
-        var result = await new GetBoardByIdHandler(boards).HandleAsync(Guid.Empty, CancellationToken);
+        var result = await new GetBoardByIdHandler(boards, NullLogger<GetBoardByIdHandler>.Instance).HandleAsync(Guid.Empty, CancellationToken);
 
         ResultAssert.Failed<BoardResponse, ValidationError>(result);
         AssertNothingTouched();
@@ -110,7 +110,7 @@ public sealed class BoardInputValidationTests(TestContext testContext)
     [TestMethod]
     public async Task GetAll_EmptyOrderFilter_ReturnsValidationErrorAndTouchesNothing()
     {
-        var result = await new GetBoardsHandler(boards).HandleAsync(Guid.Empty, CancellationToken);
+        var result = await new GetBoardsHandler(boards, NullLogger<GetBoardsHandler>.Instance).HandleAsync(Guid.Empty, CancellationToken);
 
         Assert.Contains("orderId", Assert.ContainsSingle(ResultAssert.Failed<IReadOnlyList<BoardResponse>, ValidationError>(result).Reasons));
         AssertNothingTouched();

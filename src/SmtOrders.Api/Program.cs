@@ -9,6 +9,8 @@ Log.Logger = SerilogExtensions.CreateBootstrapLogger();
 
 try
 {
+    Log.Information("Starting the SMT Orders API");
+
     var builder = WebApplication.CreateBuilder(args);
 
     builder.Services.AddSerilogLogging();
@@ -25,6 +27,8 @@ try
     app.UseApiPipeline();
 
     app.Run();
+
+    Log.Information("The SMT Orders API stopped");
 }
 catch (Exception exception) when (exception is not HostAbortedException)
 {

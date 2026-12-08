@@ -24,6 +24,8 @@ In development the API runs at `https://localhost:5070`, with a reference UI at 
 
 Create and update return only `{ "id": ... }`. Lists are not sorted.
 
+Every response carries an `X-Request-ID` header, which identifies the request in the [logs](configuration.md#following-one-request).
+
 ### Request bodies
 
 | Resource | Body |

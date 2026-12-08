@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Components;
@@ -18,7 +19,7 @@ public sealed class GetComponentsHandlerTests(TestContext testContext)
         repository.GetAllAsync(null, CancellationToken)
             .Returns(new List<Component> { TestData.NewComponent("First"), TestData.NewComponent("Second") });
 
-        var result = await new GetComponentsHandler(repository).HandleAsync(null, CancellationToken);
+        var result = await new GetComponentsHandler(repository, NullLogger<GetComponentsHandler>.Instance).HandleAsync(null, CancellationToken);
 
         var responses = ResultAssert.Succeeded(result);
         Assert.HasCount(2, responses);
@@ -32,7 +33,7 @@ public sealed class GetComponentsHandlerTests(TestContext testContext)
         var boardId = Guid.CreateVersion7();
         repository.GetAllAsync(boardId, CancellationToken).Returns(new List<Component> { TestData.NewComponent() });
 
-        var result = await new GetComponentsHandler(repository).HandleAsync(boardId, CancellationToken);
+        var result = await new GetComponentsHandler(repository, NullLogger<GetComponentsHandler>.Instance).HandleAsync(boardId, CancellationToken);
 
         Assert.ContainsSingle(ResultAssert.Succeeded(result));
         await repository.Received(1).GetAllAsync(boardId, CancellationToken);
@@ -43,7 +44,7 @@ public sealed class GetComponentsHandlerTests(TestContext testContext)
     {
         repository.GetAllAsync(Arg.Any<Guid?>(), CancellationToken).Returns(new List<Component>());
 
-        var result = await new GetComponentsHandler(repository).HandleAsync(null, CancellationToken);
+        var result = await new GetComponentsHandler(repository, NullLogger<GetComponentsHandler>.Instance).HandleAsync(null, CancellationToken);
 
         Assert.IsEmpty(ResultAssert.Succeeded(result));
     }

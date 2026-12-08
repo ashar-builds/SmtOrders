@@ -69,7 +69,7 @@ public sealed class CreateOrderHandlerTests(TestContext testContext)
 
         var result = await new CreateOrderHandler(orders, boards, logger).HandleAsync(request, CancellationToken);
 
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Information, record.Level);
         Assert.Contains(ResultAssert.Succeeded(result).Id.ToString(), record.Message);
         Assert.Contains("1 boards", record.Message);
@@ -91,6 +91,6 @@ public sealed class CreateOrderHandlerTests(TestContext testContext)
         Assert.Contains("Boards", error.Title);
         orders.DidNotReceive().Add(Arg.Any<Order>());
         await orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        Assert.IsEmpty(logger.Collector.GetSnapshot());
+        Assert.AreEqual(LogLevel.Warning, Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information)).Level);
     }
 }

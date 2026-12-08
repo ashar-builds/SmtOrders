@@ -9,7 +9,8 @@ public sealed class RequestLogLevelTests
 {
     [TestMethod]
     [DataRow("/api/orders", 200, LogEventLevel.Information)]
-    [DataRow("/api/orders", 404, LogEventLevel.Information)]
+    [DataRow("/api/orders", 404, LogEventLevel.Warning)]
+    [DataRow("/api/orders", 499, LogEventLevel.Warning)]
     [DataRow("/api/orders", 500, LogEventLevel.Error)]
     [DataRow("/health/ready", 200, LogEventLevel.Debug)]
     [DataRow("/health/live", 200, LogEventLevel.Debug)]
@@ -22,6 +23,17 @@ public sealed class RequestLogLevelTests
         context.Response.StatusCode = status;
 
         Assert.AreEqual(expected, RequestLogLevel.For(context, 1, null));
+    }
+
+    [TestMethod]
+    public void For_APreflightRequest_IsRoutine()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = "OPTIONS";
+        context.Request.Path = "/api/orders";
+
+        Assert.AreEqual(LogEventLevel.Debug, RequestLogLevel.For(context, 1, null));
+        Assert.AreEqual(Microsoft.Extensions.Logging.LogLevel.Debug, RequestLogLevel.ForArrival(context.Request));
     }
 
     [TestMethod]

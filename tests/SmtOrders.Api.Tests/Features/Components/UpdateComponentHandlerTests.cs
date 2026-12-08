@@ -45,7 +45,7 @@ public sealed class UpdateComponentHandlerTests(TestContext testContext)
 
         await new UpdateComponentHandler(repository, logger).HandleAsync(component.Id, request, CancellationToken);
 
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Information, record.Level);
         Assert.Contains(component.Id.ToString(), record.Message);
     }

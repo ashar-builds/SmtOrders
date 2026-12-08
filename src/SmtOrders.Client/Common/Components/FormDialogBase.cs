@@ -2,6 +2,7 @@ using BlazorBlueprint.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using SmtOrders.Client.Common.Forms;
+using SmtOrders.Client.Common.Logging;
 using SmtOrders.Contracts.Common;
 using SmtOrders.Contracts.Results;
 
@@ -70,10 +71,13 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
 
         try
         {
+            var mode = IsEdit ? "edit" : "create";
+            Logger.FormOpened(mode);
             await OnOpenedAsync(CancellationToken);
         }
         catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
         {
+            Logger.DialogCancelled();
         }
     }
 
@@ -81,6 +85,7 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
     {
         if (!Open || Saving)
         {
+            Logger.SaveIgnored();
             return;
         }
 
@@ -88,10 +93,12 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
 
         try
         {
+            Logger.Saving();
             Problem = await submitter!.SubmitAsync(Model!, CreateRequest(Model!), () => SendAsync(Model!, Item, CancellationToken));
         }
         catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
         {
+            Logger.DialogCancelled();
             return;
         }
         finally
@@ -101,9 +108,15 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
 
         if (Problem is null)
         {
+            Logger.Saved();
             Toasts.Success(SavedMessage);
             await OpenChanged.InvokeAsync(false);
             await Saved.InvokeAsync();
+        }
+        else
+        {
+            var errorType = Problem.GetType().Name;
+            Logger.NotSaved(errorType);
         }
     }
 

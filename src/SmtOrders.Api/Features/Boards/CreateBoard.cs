@@ -12,10 +12,15 @@ public sealed partial class CreateBoardHandler(
     IComponentRepository components,
     ILogger<CreateBoardHandler> logger) : IHandler
 {
+    private const string Operation = "Creating a board";
+
     public async Task<Result<IdResponse>> HandleAsync(CreateBoardRequest request, CancellationToken cancellationToken)
     {
+        logger.Started(Operation);
+
         if (InputGuard.Request(request) is { } invalid)
         {
+            logger.InvalidInput(Operation, invalid.Reasons);
             return invalid;
         }
 
@@ -24,6 +29,7 @@ public sealed partial class CreateBoardHandler(
 
         if (missing.Count > 0)
         {
+            logger.MissingSelection(Operation, missing);
             return ComponentErrors.NotFound(missing);
         }
 
@@ -36,6 +42,7 @@ public sealed partial class CreateBoardHandler(
         board.ReplaceComponents(selected);
 
         boards.Add(board);
+        logger.Saving(Operation);
         await boards.SaveChangesAsync(cancellationToken);
 
         LogBoardCreated(board.Id, selected.Count);

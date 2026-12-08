@@ -26,7 +26,7 @@ public sealed class OrdersControllerTests(TestContext testContext)
     {
         orders.GetAllWithBoardsAndComponentsAsync(CancellationToken).Returns(new List<Order> { TestData.NewOrder("A"), TestData.NewOrder("B") });
 
-        var actionResult = await controller.GetAll(new GetOrdersHandler(orders), CancellationToken);
+        var actionResult = await controller.GetAll(new GetOrdersHandler(orders, NullLogger<GetOrdersHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
         Assert.HasCount(2, ControllerTestSetup.ValueOf<IReadOnlyList<OrderResponse>>(actionResult.Result));
@@ -38,7 +38,7 @@ public sealed class OrdersControllerTests(TestContext testContext)
         var order = TestData.NewOrder("Batch");
         orders.GetWithBoardsAndComponentsAsync(order.Id, CancellationToken).Returns(order);
 
-        var actionResult = await controller.GetById(order.Id, new GetOrderByIdHandler(orders), CancellationToken);
+        var actionResult = await controller.GetById(order.Id, new GetOrderByIdHandler(orders, NullLogger<GetOrderByIdHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
         Assert.AreEqual("Batch", ControllerTestSetup.ValueOf<OrderResponse>(actionResult.Result).Description);
@@ -49,7 +49,7 @@ public sealed class OrdersControllerTests(TestContext testContext)
     {
         orders.GetWithBoardsAndComponentsAsync(Arg.Any<Guid>(), CancellationToken).Returns((Order?)null);
 
-        var actionResult = await controller.GetById(Guid.CreateVersion7(), new GetOrderByIdHandler(orders), CancellationToken);
+        var actionResult = await controller.GetById(Guid.CreateVersion7(), new GetOrderByIdHandler(orders, NullLogger<GetOrderByIdHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
     }

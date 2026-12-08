@@ -28,7 +28,7 @@ public sealed class DeleteOrderHandlerTests(TestContext testContext)
         Assert.AreEqual(Unit.Value, ResultAssert.Succeeded(result));
         repository.Received(1).Remove(order);
         await repository.Received(1).SaveChangesAsync(CancellationToken);
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Information, record.Level);
         Assert.Contains(order.Id.ToString(), record.Message);
     }
@@ -57,6 +57,6 @@ public sealed class DeleteOrderHandlerTests(TestContext testContext)
         Assert.Contains(id.ToString(), error.Title);
         repository.DidNotReceive().Remove(Arg.Any<Order>());
         await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        Assert.IsEmpty(logger.Collector.GetSnapshot());
+        Assert.AreEqual(LogLevel.Warning, Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information)).Level);
     }
 }

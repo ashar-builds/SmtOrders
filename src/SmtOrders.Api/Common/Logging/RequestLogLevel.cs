@@ -7,13 +7,23 @@ public static class RequestLogLevel
 {
     public static LogEventLevel For(HttpContext context, double elapsedMilliseconds, Exception? exception)
     {
-        if (exception is not null || context.Response.StatusCode > StatusCodes.Status499ClientClosedRequest)
+        if (exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
         {
             return LogEventLevel.Error;
         }
 
-        return context.Request.Path.StartsWithSegments(HealthServiceCollectionExtensions.BasePath)
-            ? LogEventLevel.Debug
+        if (IsRoutine(context.Request))
+        {
+            return LogEventLevel.Debug;
+        }
+
+        return context.Response.StatusCode >= StatusCodes.Status400BadRequest
+            ? LogEventLevel.Warning
             : LogEventLevel.Information;
     }
+
+    public static LogLevel ForArrival(HttpRequest request) => IsRoutine(request) ? LogLevel.Debug : LogLevel.Information;
+
+    private static bool IsRoutine(HttpRequest request) =>
+        HttpMethods.IsOptions(request.Method) || request.Path.StartsWithSegments(HealthServiceCollectionExtensions.BasePath);
 }

@@ -292,7 +292,7 @@ public sealed class SharedComponentTests : ClientComponentTests
     }
 
     [TestMethod]
-    public void ResultLogging_Success_ReturnsTheSameResultWithoutLogging()
+    public void ResultLogging_Success_ReturnsTheSameResultAndOnlyLogsAtDebugLevel()
     {
         var logger = new FakeLogger<SharedComponentTests>();
         Result<int> result = 5;
@@ -300,7 +300,7 @@ public sealed class SharedComponentTests : ClientComponentTests
         var returned = result.Logged(logger, "Counting");
 
         Assert.AreEqual(5, returned.Match(value => value, _ => -1));
-        Assert.AreEqual(0, logger.Collector.Count);
+        Assert.AreEqual(LogLevel.Debug, Assert.ContainsSingle(logger.Collector.GetSnapshot()).Level);
     }
 
     [TestMethod]

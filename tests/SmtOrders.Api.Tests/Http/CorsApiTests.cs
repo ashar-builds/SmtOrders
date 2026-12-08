@@ -39,6 +39,8 @@ public sealed class CorsApiTests(TestContext testContext) : IDisposable
         Assert.Contains("DELETE", methods);
         Assert.Contains("GET", methods);
         Assert.Contains("Content-Type", Header(response, "Access-Control-Allow-Headers"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("X-Request-ID", Header(response, "Access-Control-Allow-Headers"), StringComparison.OrdinalIgnoreCase);
+        Assert.AreEqual("600", Header(response, "Access-Control-Max-Age"));
     }
 
     [TestMethod]

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Boards;
@@ -19,7 +20,7 @@ public sealed class GetBoardsHandlerTests(TestContext testContext)
         var second = TestData.NewBoard("Second");
         repository.GetAllDetailsAsync(null, CancellationToken).Returns(new List<Board> { first, second });
 
-        var result = await new GetBoardsHandler(repository).HandleAsync(null, CancellationToken);
+        var result = await new GetBoardsHandler(repository, NullLogger<GetBoardsHandler>.Instance).HandleAsync(null, CancellationToken);
 
         var responses = ResultAssert.Succeeded(result);
         Assert.HasCount(2, responses);
@@ -35,7 +36,7 @@ public sealed class GetBoardsHandlerTests(TestContext testContext)
         var orderId = Guid.CreateVersion7();
         repository.GetAllDetailsAsync(orderId, CancellationToken).Returns(new List<Board> { TestData.NewBoard() });
 
-        var result = await new GetBoardsHandler(repository).HandleAsync(orderId, CancellationToken);
+        var result = await new GetBoardsHandler(repository, NullLogger<GetBoardsHandler>.Instance).HandleAsync(orderId, CancellationToken);
 
         Assert.ContainsSingle(ResultAssert.Succeeded(result));
         await repository.Received(1).GetAllDetailsAsync(orderId, CancellationToken);
@@ -46,7 +47,7 @@ public sealed class GetBoardsHandlerTests(TestContext testContext)
     {
         repository.GetAllDetailsAsync(Arg.Any<Guid?>(), CancellationToken).Returns(new List<Board>());
 
-        var result = await new GetBoardsHandler(repository).HandleAsync(null, CancellationToken);
+        var result = await new GetBoardsHandler(repository, NullLogger<GetBoardsHandler>.Instance).HandleAsync(null, CancellationToken);
 
         Assert.IsEmpty(ResultAssert.Succeeded(result));
     }

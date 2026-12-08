@@ -103,7 +103,7 @@ public sealed class OrderInputValidationTests(TestContext testContext)
     [TestMethod]
     public async Task GetById_EmptyId_ReturnsValidationErrorAndTouchesNothing()
     {
-        var result = await new GetOrderByIdHandler(orders).HandleAsync(Guid.Empty, CancellationToken);
+        var result = await new GetOrderByIdHandler(orders, NullLogger<GetOrderByIdHandler>.Instance).HandleAsync(Guid.Empty, CancellationToken);
 
         ResultAssert.Failed<OrderResponse, ValidationError>(result);
         AssertNothingTouched();

@@ -9,5 +9,5 @@ namespace SmtOrders.Client.Features.Orders;
 public sealed class CreateOrderHandler(IOrdersApi api, ILogger<CreateOrderHandler> logger) : IHandler
 {
     public async Task<Result<IdResponse>> HandleAsync(CreateOrderRequest request, CancellationToken cancellationToken) =>
-        (await api.CreateOrderAsync(request, cancellationToken).ToResultAsync()).Logged(logger, "Creating an order");
+        (await api.CreateOrderAsync(request, cancellationToken).ToResultAsync(logger)).Logged(logger, "Creating an order");
 }

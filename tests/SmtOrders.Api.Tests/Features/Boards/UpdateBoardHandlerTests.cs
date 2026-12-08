@@ -54,7 +54,7 @@ public sealed class UpdateBoardHandlerTests(TestContext testContext)
 
         await new UpdateBoardHandler(boards, components, logger).HandleAsync(board.Id, request, CancellationToken);
 
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Information, record.Level);
         Assert.Contains(board.Id.ToString(), record.Message);
         Assert.Contains("1 components", record.Message);

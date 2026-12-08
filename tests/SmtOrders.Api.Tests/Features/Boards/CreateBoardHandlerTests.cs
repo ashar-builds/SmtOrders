@@ -74,7 +74,7 @@ public sealed class CreateBoardHandlerTests(TestContext testContext)
 
         var result = await new CreateBoardHandler(boards, components, logger).HandleAsync(request, CancellationToken);
 
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot());
+        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
         Assert.AreEqual(LogLevel.Information, record.Level);
         Assert.Contains(ResultAssert.Succeeded(result).Id.ToString(), record.Message);
         Assert.Contains("1 components", record.Message);
@@ -96,6 +96,6 @@ public sealed class CreateBoardHandlerTests(TestContext testContext)
         Assert.Contains("Components", error.Title);
         boards.DidNotReceive().Add(Arg.Any<Board>());
         await boards.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        Assert.IsEmpty(logger.Collector.GetSnapshot());
+        Assert.AreEqual(LogLevel.Warning, Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information)).Level);
     }
 }

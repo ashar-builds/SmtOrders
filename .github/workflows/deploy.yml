@@ -84,7 +84,7 @@ jobs:
 
   deploy-client:
     name: Deploy Blazor client
-    needs: test
+    needs: [ test, deploy-api ]
     runs-on: windows-latest
 
     steps:

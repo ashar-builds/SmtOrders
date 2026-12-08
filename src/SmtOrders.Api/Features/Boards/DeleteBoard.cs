@@ -5,10 +5,15 @@ namespace SmtOrders.Api.Features.Boards;
 
 public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILogger<DeleteBoardHandler> logger) : IHandler
 {
+    private const string Operation = "Deleting a board";
+
     public async Task<Result<Unit>> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
+        logger.Started(Operation);
+
         if (InputGuard.Id(id, nameof(id)) is { } invalid)
         {
+            logger.InvalidInput(Operation, invalid.Reasons);
             return invalid;
         }
 
@@ -16,6 +21,7 @@ public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILog
 
         if (board is null)
         {
+            logger.NotFound(Operation, id);
             return BoardErrors.NotFound(id);
         }
 
@@ -26,6 +32,7 @@ public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILog
         }
 
         repository.Remove(board);
+        logger.Saving(Operation);
         await repository.SaveChangesAsync(cancellationToken);
 
         LogBoardDeleted(id);
