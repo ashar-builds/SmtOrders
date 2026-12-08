@@ -12,7 +12,16 @@
 </AuthorizeView>
 
 @code {
-    private void LogIn() => Navigation.NavigateToLogin("authentication/login");
+    private void LogIn()
+    {
+        var onSignInPage = Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("authentication/", StringComparison.OrdinalIgnoreCase);
+
+        Navigation.NavigateToLogin("authentication/login", new InteractiveRequestOptions
+        {
+            Interaction = InteractionType.SignIn,
+            ReturnUrl = onSignInPage ? Navigation.ToAbsoluteUri("orders").AbsoluteUri : Navigation.Uri
+        });
+    }
 
     private void LogOut() => Navigation.NavigateToLogout("authentication/logout");
 }

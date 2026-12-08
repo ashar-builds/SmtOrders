@@ -2,6 +2,7 @@ using System.Numerics;
 using BlazorBlueprint.Components;
 using BlazorBlueprint.Primitives;
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Time.Testing;
 using SmtOrders.Client.Common.Components;
@@ -15,12 +16,15 @@ public abstract class ClientComponentTests : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddClientUnderTest(Server, Clock);
         Services.AddBlazorBlueprintComponents();
-        this.AddAuthorization().SetAuthorized("Test user");
+        Authorization = this.AddAuthorization();
+        Authorization.SetAuthorized("Test user");
         Hosts = Render<BbPortalHost>();
         Toasts = Render<BbToastProvider>();
     }
 
     internal FakeApiServer Server { get; } = new();
+
+    protected BunitAuthorizationContext Authorization { get; }
 
     protected FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 4, 9, 30, 45, TimeSpan.Zero));
 
