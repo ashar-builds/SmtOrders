@@ -15,6 +15,7 @@ public abstract class ClientComponentTests : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddClientUnderTest(Server, Clock);
         Services.AddBlazorBlueprintComponents();
+        this.AddAuthorization().SetAuthorized("Test user");
         Hosts = Render<BbPortalHost>();
         Toasts = Render<BbToastProvider>();
     }
@@ -41,9 +42,6 @@ public abstract class ClientComponentTests : BunitContext
     protected Task SetSelectionAsync(string label, params Guid[] ids) =>
         Hosts.InvokeAsync(() => Field<BbFormFieldMultiSelect<Guid>>(field => field.Label, label).Instance.ValuesChanged.InvokeAsync(ids));
 
-    protected void RemoveOnlySelection(string label) =>
-        Field<BbFormFieldMultiSelect<Guid>>(field => field.Label, label).Find("button[aria-label^='Remove']").Click();
-
     protected Task SetDateAsync(string label, DateTime? value) =>
         Hosts.InvokeAsync(() => Field<BbFormFieldDateTimePicker>(field => field.Label, label).Instance.ValueChanged.InvokeAsync(value));
 
@@ -54,6 +52,8 @@ public abstract class ClientComponentTests : BunitContext
     private IRenderedComponent<TField> Field<TField>(Func<TField, string?> labelOf, string label)
         where TField : IComponent =>
         Hosts.FindComponents<TField>().Single(field => labelOf(field.Instance) == $"{label} *");
+
+    protected void OpenPicker() => Hosts.FindComponent<EntityPicker>().Find("div").FocusIn();
 
     [TestCleanup]
     public void DisposeServer() => Server.Dispose();

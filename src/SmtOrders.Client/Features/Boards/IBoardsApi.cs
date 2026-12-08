@@ -7,7 +7,8 @@ namespace SmtOrders.Client.Features.Boards;
 public interface IBoardsApi
 {
     [Get("/api/boards")]
-    Task<IApiResponse<IReadOnlyList<BoardResponse>>> GetBoardsAsync(CancellationToken cancellationToken);
+    Task<IApiResponse<PagedResponse<BoardResponse>>> GetBoardsAsync(
+        int page, int pageSize, string? search, string? sortBy, bool? descending, Guid? orderId, Guid? componentId, CancellationToken cancellationToken);
 
     [Post("/api/boards")]
     Task<IApiResponse<IdResponse>> CreateBoardAsync([Body] CreateBoardRequest request, CancellationToken cancellationToken);

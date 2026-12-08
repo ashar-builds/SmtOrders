@@ -19,6 +19,8 @@ try
     builder.Services.AddApiServices();
     builder.Services.AddClientCors(builder.Configuration);
     builder.Services.AddHealth();
+    builder.Services.AddApiAuthentication(builder.Configuration);
+    builder.Services.AddRequestRateLimiting(builder.Configuration);
 
     var app = builder.Build();
 

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using SmtOrders.Api.Tests.Support;
 using SmtOrders.Contracts.Common;
 
@@ -30,67 +29,55 @@ public sealed class OrdersApiTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task Get_LocationOfCreatedOrder_ReturnsTheOrderWithItsBoards()
+    public async Task Get_LocationOfCreatedOrder_ReturnsTheOrderWithItsBoardCount()
     {
         using var client = factory.CreateClient();
-        var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Main board");
-        var id = await client.CreateOrderAsync([boardId], CancellationToken, "Batch 42");
+        var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken);
+        var id = await client.CreateOrderAsync([boardId], CancellationToken, "Batch");
 
-        using var response = await client.GetAsync($"/api/orders/{id}", CancellationToken);
+        var json = await client.GetElementAsync($"/api/orders/{id}", CancellationToken);
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        var json = await response.ReadJsonAsync(CancellationToken);
-        Assert.AreEqual(id, json.GetProperty("id").GetGuid());
-        Assert.AreEqual("Batch 42", json.GetProperty("description").GetString());
-        Assert.AreEqual(ApiClientExtensions.SampleDate, json.GetProperty("orderDate").GetDateTimeOffset());
-        Assert.AreEqual(boardId, Assert.ContainsSingle(json.GetProperty("boards").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.AreEqual("Batch", json.GetProperty("description").GetString());
+        Assert.AreEqual(1, json.GetProperty("boardCount").GetInt32());
+        Assert.IsFalse(json.TryGetProperty("boards", out _));
     }
 
     [TestMethod]
-    public async Task Get_OrderWithBoardsAndComponents_ReturnsTheFullTree()
+    public async Task Get_BoardsAndComponents_AreFetchedLevelByLevel()
     {
         using var client = factory.CreateClient();
-        var resistor = await client.CreateComponentAsync(CancellationToken, "Resistor", 25);
-        var boardId = await client.CreateBoardAsync([resistor], CancellationToken, "Main board");
+        var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Main", "Resistor");
         var orderId = await client.CreateOrderAsync([boardId], CancellationToken);
 
-        using var response = await client.GetAsync($"/api/orders/{orderId}", CancellationToken);
-
-        var json = await response.ReadJsonAsync(CancellationToken);
-        var board = Assert.ContainsSingle(json.GetProperty("boards").EnumerateArray());
-        Assert.AreEqual(100.5m, board.GetProperty("length").GetDecimal());
-        var component = Assert.ContainsSingle(board.GetProperty("components").EnumerateArray());
-        Assert.AreEqual(resistor, component.GetProperty("id").GetGuid());
-        Assert.AreEqual(25, component.GetProperty("quantity").GetInt32());
+        CollectionAssert.AreEqual(new[] { "Main" }, await client.DescriptionsAsync($"/api/boards?orderId={orderId}", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "Resistor" }, await client.DescriptionsAsync($"/api/components?boardId={boardId}", CancellationToken));
     }
 
     [TestMethod]
-    public async Task GetAll_BoardSharedByTwoOrders_AppearsInBoth()
+    public async Task GetAll_SortsSearchesAndFiltersByBoard()
     {
         using var client = factory.CreateClient();
-        var shared = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Shared");
-        var own = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Own", "Other");
-        var first = await client.CreateOrderAsync([shared], CancellationToken, "First");
-        var second = await client.CreateOrderAsync([shared, own], CancellationToken, "Second");
+        var shared = await client.CreateBoardWithNewComponentAsync(CancellationToken);
+        var other = await client.CreateBoardWithNewComponentAsync(CancellationToken);
+        await client.CreateOrderAsync([shared], CancellationToken, "alpha");
+        await client.CreateOrderAsync([shared, other], CancellationToken, "beta");
 
-        using var response = await client.GetAsync("/api/orders", CancellationToken);
-
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        var orders = (await response.ReadJsonAsync(CancellationToken)).EnumerateArray().ToList();
-        Assert.HasCount(2, orders);
-        Assert.AreEqual(1, orders.Single(order => order.GetProperty("id").GetGuid() == first).GetProperty("boards").GetArrayLength());
-        Assert.AreEqual(2, orders.Single(order => order.GetProperty("id").GetGuid() == second).GetProperty("boards").GetArrayLength());
+        CollectionAssert.AreEqual(new[] { "beta", "alpha" }, await client.DescriptionsAsync("/api/orders?sortBy=boardCount&descending=true", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "alpha", "beta" }, await client.DescriptionsAsync($"/api/orders?boardId={shared}&sortBy=description", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "beta" }, await client.DescriptionsAsync($"/api/orders?boardId={other}", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "alpha" }, await client.DescriptionsAsync("/api/orders?search=ALP", CancellationToken));
     }
 
     [TestMethod]
-    public async Task GetAll_WithoutOrders_ReturnsEmptyArray()
+    public async Task GetAll_WithoutOrders_ReturnsAnEmptyFirstPage()
     {
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/api/orders", CancellationToken);
+        var page = await client.GetElementAsync("/api/orders", CancellationToken);
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.AreEqual(0, (await response.ReadJsonAsync(CancellationToken)).GetArrayLength());
+        Assert.AreEqual(0, page.GetProperty("items").GetArrayLength());
+        Assert.AreEqual(0, page.GetProperty("totalCount").GetInt32());
+        Assert.AreEqual(20, page.GetProperty("pageSize").GetInt32());
     }
 
     [TestMethod]
@@ -173,7 +160,7 @@ public sealed class OrdersApiTests(TestContext testContext) : IDisposable
         using var response = await client.PostAsJsonAsync("/api/orders", new { description = "Batch", orderDate = ApiClientExtensions.SampleDate, boardIds = new[] { boardId, boardId } }, CancellationToken);
 
         response.AssertProblem(HttpStatusCode.BadRequest);
-        Assert.AreEqual(0, (await (await client.GetAsync("/api/orders", CancellationToken)).ReadJsonAsync(CancellationToken)).GetArrayLength());
+        Assert.AreEqual(0, (await client.ItemsAsync("/api/orders", CancellationToken)).GetArrayLength());
     }
 
     [TestMethod]
@@ -190,7 +177,7 @@ public sealed class OrdersApiTests(TestContext testContext) : IDisposable
         Assert.Contains(unknown.ToString(), title);
         Assert.DoesNotContain(known.ToString(), title);
         Assert.IsNull(response.Headers.Location);
-        Assert.AreEqual(0, (await (await client.GetAsync("/api/orders", CancellationToken)).ReadJsonAsync(CancellationToken)).GetArrayLength());
+        Assert.AreEqual(0, (await client.ItemsAsync("/api/orders", CancellationToken)).GetArrayLength());
     }
 
     [TestMethod]
@@ -227,54 +214,44 @@ public sealed class OrdersApiTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task Put_ExistingOrder_ReplacesBoardsAndReleasesTheOldOnes()
+    public async Task Put_ExistingOrder_AddsAndRemovesBoards()
     {
         using var client = factory.CreateClient();
-        var kept = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Kept", "C1");
-        var released = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Released", "C2");
-        var added = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Added", "C3");
-        var id = await client.CreateOrderAsync([kept, released], CancellationToken, "Old");
-        var newDate = ApiClientExtensions.SampleDate.AddDays(3);
+        var removed = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Removed");
+        var added = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Added");
+        var id = await client.CreateOrderAsync([removed], CancellationToken);
 
-        using var response = await client.PutAsJsonAsync($"/api/orders/{id}", new { description = "New", orderDate = newDate, boardIds = new[] { kept, added } }, CancellationToken);
+        using var response = await client.PutAsJsonAsync($"/api/orders/{id}", new { description = "New", orderDate = ApiClientExtensions.SampleDate, addBoardIds = new[] { added }, removeBoardIds = new[] { removed } }, CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.AreEqual(id, (await response.Content.ReadFromJsonAsync<IdResponse>(CancellationToken))!.Id);
-        var stored = await (await client.GetAsync($"/api/orders/{id}", CancellationToken)).ReadJsonAsync(CancellationToken);
-        Assert.AreEqual("New", stored.GetProperty("description").GetString());
-        Assert.AreEqual(newDate, stored.GetProperty("orderDate").GetDateTimeOffset());
-        CollectionAssert.AreEquivalent(new[] { "Kept", "Added" }, BoardDescriptions(stored));
-        Assert.AreEqual(HttpStatusCode.OK, (await client.GetAsync($"/api/boards/{released}", CancellationToken)).StatusCode);
-        Assert.AreEqual(HttpStatusCode.NoContent, await client.StatusOfAsync(HttpMethod.Delete, $"/api/boards/{released}", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "Added" }, await client.DescriptionsAsync($"/api/boards?orderId={id}", CancellationToken));
+        Assert.AreEqual(HttpStatusCode.OK, (await client.GetAsync($"/api/boards/{removed}", CancellationToken)).StatusCode);
     }
 
     [TestMethod]
-    public async Task Put_NoBoards_Returns400AndKeepsTheOrderAsItWas()
+    public async Task Put_RemovingTheOnlyBoard_Returns400AndKeepsTheOrderAsItWas()
     {
         using var client = factory.CreateClient();
-        var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken);
-        var id = await client.CreateOrderAsync([boardId], CancellationToken, "Old");
+        var only = await client.CreateBoardWithNewComponentAsync(CancellationToken);
+        var id = await client.CreateOrderAsync([only], CancellationToken);
 
-        using var response = await client.PutAsJsonAsync($"/api/orders/{id}", new { description = "New", orderDate = ApiClientExtensions.SampleDate, boardIds = Array.Empty<Guid>() }, CancellationToken);
+        using var response = await client.PutAsJsonAsync($"/api/orders/{id}", new { description = "New", orderDate = ApiClientExtensions.SampleDate, removeBoardIds = new[] { only } }, CancellationToken);
 
         response.AssertProblem(HttpStatusCode.BadRequest);
-        var stored = await (await client.GetAsync($"/api/orders/{id}", CancellationToken)).ReadJsonAsync(CancellationToken);
-        Assert.AreEqual("Old", stored.GetProperty("description").GetString());
-        Assert.AreEqual(1, stored.GetProperty("boards").GetArrayLength());
+        Assert.AreEqual(1, (await client.GetElementAsync($"/api/orders/{id}", CancellationToken)).GetProperty("boardCount").GetInt32());
     }
 
     [TestMethod]
-    public async Task Put_UnknownBoard_Returns404AndKeepsTheOrderAsItWas()
+    public async Task Put_AddingAnUnknownBoard_Returns404AndKeepsTheOrderAsItWas()
     {
         using var client = factory.CreateClient();
         var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken);
-        var id = await client.CreateOrderAsync([boardId], CancellationToken, "Old");
+        var id = await client.CreateOrderAsync([boardId], CancellationToken);
 
-        using var response = await client.PutAsJsonAsync($"/api/orders/{id}", new { description = "New", orderDate = ApiClientExtensions.SampleDate, boardIds = new[] { Guid.CreateVersion7() } }, CancellationToken);
+        using var response = await client.PutAsJsonAsync($"/api/orders/{id}", new { description = "New", orderDate = ApiClientExtensions.SampleDate, addBoardIds = new[] { Guid.CreateVersion7() } }, CancellationToken);
 
         response.AssertProblem(HttpStatusCode.NotFound);
-        var stored = await (await client.GetAsync($"/api/orders/{id}", CancellationToken)).ReadJsonAsync(CancellationToken);
-        Assert.AreEqual("Old", stored.GetProperty("description").GetString());
+        Assert.AreEqual("Order", (await client.GetElementAsync($"/api/orders/{id}", CancellationToken)).GetProperty("description").GetString());
     }
 
     [TestMethod]
@@ -324,7 +301,4 @@ public sealed class OrdersApiTests(TestContext testContext) : IDisposable
 
         response.AssertProblem(HttpStatusCode.NotFound);
     }
-
-    private static string[] BoardDescriptions(JsonElement order) =>
-        order.GetProperty("boards").EnumerateArray().Select(board => board.GetProperty("description").GetString()!).ToArray();
 }

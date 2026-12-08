@@ -1,3 +1,4 @@
+using SmtOrders.Contracts.Common;
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using SmtOrders.Client.Common.Results;
@@ -35,9 +36,9 @@ public sealed class ApiResponseMapperTests(TestContext testContext) : IDisposabl
         var id = Guid.CreateVersion7();
         server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List(Json.Component(id, "Resistor", 5)));
 
-        var result = await ApiCall.Of(Api().GetComponentsAsync(CancellationToken));
+        var result = await ApiCall.Of(Api().GetComponentsAsync(1, 20, null, null, null, null, CancellationToken));
 
-        var components = Success(result);
+        var components = Success(result).Items;
         Assert.HasCount(1, components);
         Assert.AreEqual(new ComponentResponse(id, "Resistor", 5), components[0]);
     }
@@ -47,7 +48,7 @@ public sealed class ApiResponseMapperTests(TestContext testContext) : IDisposabl
     {
         server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK);
 
-        var result = await ApiCall.Of(Api().GetComponentsAsync(CancellationToken));
+        var result = await ApiCall.Of(Api().GetComponentsAsync(1, 20, null, null, null, null, CancellationToken));
 
         Assert.IsInstanceOfType<UnexpectedError>(Failure(result));
     }
@@ -57,7 +58,7 @@ public sealed class ApiResponseMapperTests(TestContext testContext) : IDisposabl
     {
         server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "{ not json");
 
-        var result = await ApiCall.Of(Api().GetComponentsAsync(CancellationToken));
+        var result = await ApiCall.Of(Api().GetComponentsAsync(1, 20, null, null, null, null, CancellationToken));
 
         Assert.IsInstanceOfType<UnexpectedError>(Failure(result));
     }
@@ -149,13 +150,12 @@ public sealed class ApiResponseMapperTests(TestContext testContext) : IDisposabl
     [TestMethod]
     [DataRow(HttpStatusCode.InternalServerError)]
     [DataRow(HttpStatusCode.BadGateway)]
-    [DataRow(HttpStatusCode.Unauthorized)]
     [DataRow(HttpStatusCode.MethodNotAllowed)]
     public async Task OtherStatuses_MapToUnexpectedErrorWithoutLeakingTheBody(HttpStatusCode status)
     {
         server.Respond(HttpMethod.Get, "/api/components", status, "secret stack trace", "text/plain");
 
-        var result = await ApiCall.Of(Api().GetComponentsAsync(CancellationToken));
+        var result = await ApiCall.Of(Api().GetComponentsAsync(1, 20, null, null, null, null, CancellationToken));
 
         var error = Assert.IsInstanceOfType<UnexpectedError>(Failure(result));
         Assert.DoesNotContain("secret", error.Title);
@@ -166,13 +166,13 @@ public sealed class ApiResponseMapperTests(TestContext testContext) : IDisposabl
     {
         server.Fail(HttpMethod.Get, "/api/components", new HttpRequestException("connection refused"));
 
-        var result = await ApiCall.Of(Api().GetComponentsAsync(CancellationToken));
+        var result = await ApiCall.Of(Api().GetComponentsAsync(1, 20, null, null, null, null, CancellationToken));
 
         var error = Assert.IsInstanceOfType<UnavailableError>(Failure(result));
         Assert.Contains("cannot be reached", error.Title);
     }
 
-    private static IReadOnlyList<ComponentResponse> Success(Result<IReadOnlyList<ComponentResponse>> result) =>
+    private static PagedResponse<ComponentResponse> Success(Result<PagedResponse<ComponentResponse>> result) =>
         result.Match(components => components, error => throw new AssertFailedException($"expected success but got {error}"));
 
     private static ResultError Failure<T>(Result<T> result) =>

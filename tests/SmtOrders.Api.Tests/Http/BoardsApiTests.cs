@@ -60,7 +60,7 @@ public sealed class BoardsApiTests(TestContext testContext) : IDisposable
         using var response = await client.PostAsJsonAsync("/api/boards", new { description = "Main", length = 1m, width = 1m, componentIds = new[] { componentId, componentId } }, CancellationToken);
 
         response.AssertProblem(HttpStatusCode.BadRequest);
-        Assert.AreEqual(0, (await (await client.GetAsync("/api/boards", CancellationToken)).ReadJsonAsync(CancellationToken)).GetArrayLength());
+        Assert.AreEqual(0, (await client.ItemsAsync("/api/boards", CancellationToken)).GetArrayLength());
     }
 
     [TestMethod]
@@ -77,7 +77,7 @@ public sealed class BoardsApiTests(TestContext testContext) : IDisposable
         Assert.Contains(unknown.ToString(), title);
         Assert.DoesNotContain(known.ToString(), title);
         Assert.IsNull(response.Headers.Location);
-        Assert.AreEqual(0, (await (await client.GetAsync("/api/boards", CancellationToken)).ReadJsonAsync(CancellationToken)).GetArrayLength());
+        Assert.AreEqual(0, (await client.ItemsAsync("/api/boards", CancellationToken)).GetArrayLength());
     }
 
     [TestMethod]
@@ -119,22 +119,17 @@ public sealed class BoardsApiTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task Get_ExistingBoard_ReturnsBoardWithItsComponentsAndNoParentFields()
+    public async Task Get_ExistingBoard_ReturnsItsComponentCountAndNoComponents()
     {
         using var client = factory.CreateClient();
-        var resistor = await client.CreateComponentAsync(CancellationToken, "Resistor", 5);
-        var boardId = await client.CreateBoardAsync([resistor], CancellationToken, "Main");
+        var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Main", "Resistor");
 
-        using var response = await client.GetAsync($"/api/boards/{boardId}", CancellationToken);
+        var json = await client.GetElementAsync($"/api/boards/{boardId}", CancellationToken);
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        var json = await response.ReadJsonAsync(CancellationToken);
-        Assert.AreEqual(100.5m, json.GetProperty("length").GetDecimal());
-        Assert.AreEqual(50.25m, json.GetProperty("width").GetDecimal());
-        Assert.IsFalse(json.TryGetProperty("orderId", out _));
-        var component = Assert.ContainsSingle(json.GetProperty("components").EnumerateArray());
-        Assert.AreEqual("Resistor", component.GetProperty("description").GetString());
-        Assert.AreEqual(5, component.GetProperty("quantity").GetInt32());
+        Assert.AreEqual("Main", json.GetProperty("description").GetString());
+        Assert.AreEqual(1, json.GetProperty("componentCount").GetInt32());
+        Assert.IsFalse(json.TryGetProperty("components", out _));
+        CollectionAssert.AreEqual(new[] { "Resistor" }, await client.DescriptionsAsync($"/api/components?boardId={boardId}", CancellationToken));
     }
 
     [TestMethod]
@@ -148,23 +143,33 @@ public sealed class BoardsApiTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task GetAll_WithOrderFilter_ReturnsOnlyBoardsUsedByThatOrderIncludingSharedOnes()
+    public async Task GetAll_FiltersByOrderAndByComponentAndPages()
     {
         using var client = factory.CreateClient();
-        var shared = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Shared", "C1");
-        var onlyJanuary = await client.CreateBoardWithNewComponentAsync(CancellationToken, "OnlyJanuary", "C2");
-        var onlyFebruary = await client.CreateBoardWithNewComponentAsync(CancellationToken, "OnlyFebruary", "C3");
-        await client.CreateBoardWithNewComponentAsync(CancellationToken, "Unused", "C4");
-        var january = await client.CreateOrderAsync([shared, onlyJanuary], CancellationToken, "January");
-        var february = await client.CreateOrderAsync([shared, onlyFebruary], CancellationToken, "February");
+        var resistor = await client.CreateComponentAsync(CancellationToken, "Resistor");
+        var front = await client.CreateBoardAsync([resistor], CancellationToken, "Front");
+        await client.CreateBoardWithNewComponentAsync(CancellationToken, "Rear");
+        var order = await client.CreateOrderAsync([front], CancellationToken);
 
-        using var januaryResponse = await client.GetAsync($"/api/boards?orderId={january}", CancellationToken);
-        using var februaryResponse = await client.GetAsync($"/api/boards?orderId={february}", CancellationToken);
-        using var allResponse = await client.GetAsync("/api/boards", CancellationToken);
+        CollectionAssert.AreEqual(new[] { "Front" }, await client.DescriptionsAsync($"/api/boards?orderId={order}", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "Front" }, await client.DescriptionsAsync($"/api/boards?componentId={resistor}", CancellationToken));
+        var page = await client.GetElementAsync("/api/boards?page=2&pageSize=1", CancellationToken);
+        Assert.AreEqual(2, page.GetProperty("totalCount").GetInt32());
+        Assert.AreEqual("Rear", Assert.ContainsSingle(page.GetProperty("items").EnumerateArray()).GetProperty("description").GetString());
+    }
 
-        CollectionAssert.AreEquivalent(new[] { "Shared", "OnlyJanuary" }, Descriptions(await januaryResponse.ReadJsonAsync(CancellationToken)));
-        CollectionAssert.AreEquivalent(new[] { "Shared", "OnlyFebruary" }, Descriptions(await februaryResponse.ReadJsonAsync(CancellationToken)));
-        Assert.AreEqual(4, (await allResponse.ReadJsonAsync(CancellationToken)).GetArrayLength());
+    [TestMethod]
+    [DataRow("pageSize=101", "PageSize")]
+    [DataRow("page=0", "Page")]
+    [DataRow("sortBy=99", "SortBy")]
+    public async Task GetAll_WithAnInvalidPagingValue_Returns400NamingIt(string query, string field)
+    {
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"/api/boards?{query}", CancellationToken);
+
+        response.AssertProblem(HttpStatusCode.BadRequest);
+        Assert.IsTrue((await response.ReadJsonAsync(CancellationToken)).GetProperty("errors").TryGetProperty(field, out _));
     }
 
     [TestMethod]
@@ -178,49 +183,46 @@ public sealed class BoardsApiTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task Put_ExistingBoard_ReplacesComponentsAndReleasesTheOldOnes()
+    public async Task Put_ExistingBoard_AddsAndRemovesComponentsAndLeavesTheRest()
     {
         using var client = factory.CreateClient();
         var kept = await client.CreateComponentAsync(CancellationToken, "Kept");
-        var released = await client.CreateComponentAsync(CancellationToken, "Released");
+        var removed = await client.CreateComponentAsync(CancellationToken, "Removed");
         var added = await client.CreateComponentAsync(CancellationToken, "Added");
-        var boardId = await client.CreateBoardAsync([kept, released], CancellationToken, "Old");
+        var boardId = await client.CreateBoardAsync([kept, removed], CancellationToken);
 
-        using var response = await client.PutAsJsonAsync($"/api/boards/{boardId}", new { description = "New", length = 200m, width = 90.5m, componentIds = new[] { kept, added } }, CancellationToken);
+        using var response = await client.PutAsJsonAsync($"/api/boards/{boardId}", new { description = "New", length = 200m, width = 90.5m, addComponentIds = new[] { added }, removeComponentIds = new[] { removed } }, CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        var stored = await (await client.GetAsync($"/api/boards/{boardId}", CancellationToken)).ReadJsonAsync(CancellationToken);
-        Assert.AreEqual("New", stored.GetProperty("description").GetString());
-        Assert.AreEqual(200m, stored.GetProperty("length").GetDecimal());
-        CollectionAssert.AreEquivalent(new[] { "Kept", "Added" }, Descriptions(stored.GetProperty("components")));
-        Assert.AreEqual(HttpStatusCode.NoContent, await client.StatusOfAsync(HttpMethod.Delete, $"/api/components/{released}", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "Added", "Kept" }, await client.DescriptionsAsync($"/api/components?boardId={boardId}", CancellationToken));
+        Assert.AreEqual(HttpStatusCode.NoContent, await client.StatusOfAsync(HttpMethod.Delete, $"/api/components/{removed}", CancellationToken));
     }
 
     [TestMethod]
-    public async Task Put_NoComponents_Returns400AndKeepsTheBoardAsItWas()
+    public async Task Put_RemovingTheOnlyComponent_Returns400AndKeepsTheBoardAsItWas()
     {
         using var client = factory.CreateClient();
-        var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Old");
+        var only = await client.CreateComponentAsync(CancellationToken);
+        var boardId = await client.CreateBoardAsync([only], CancellationToken);
 
-        using var response = await client.PutAsJsonAsync($"/api/boards/{boardId}", new { description = "New", length = 1m, width = 1m, componentIds = Array.Empty<Guid>() }, CancellationToken);
+        using var response = await client.PutAsJsonAsync($"/api/boards/{boardId}", new { description = "New", length = 1m, width = 1m, removeComponentIds = new[] { only } }, CancellationToken);
 
         response.AssertProblem(HttpStatusCode.BadRequest);
-        var stored = await (await client.GetAsync($"/api/boards/{boardId}", CancellationToken)).ReadJsonAsync(CancellationToken);
-        Assert.AreEqual("Old", stored.GetProperty("description").GetString());
-        Assert.AreEqual(1, stored.GetProperty("components").GetArrayLength());
+        var board = await client.GetElementAsync($"/api/boards/{boardId}", CancellationToken);
+        Assert.AreEqual("Board", board.GetProperty("description").GetString());
+        Assert.AreEqual(1, board.GetProperty("componentCount").GetInt32());
     }
 
     [TestMethod]
-    public async Task Put_UnknownComponent_Returns404AndKeepsTheBoardAsItWas()
+    public async Task Put_AddingAnUnknownComponent_Returns404AndKeepsTheBoardAsItWas()
     {
         using var client = factory.CreateClient();
-        var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken, "Old");
+        var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken);
 
-        using var response = await client.PutAsJsonAsync($"/api/boards/{boardId}", new { description = "New", length = 1m, width = 1m, componentIds = new[] { Guid.CreateVersion7() } }, CancellationToken);
+        using var response = await client.PutAsJsonAsync($"/api/boards/{boardId}", new { description = "New", length = 1m, width = 1m, addComponentIds = new[] { Guid.CreateVersion7() } }, CancellationToken);
 
         response.AssertProblem(HttpStatusCode.NotFound);
-        var stored = await (await client.GetAsync($"/api/boards/{boardId}", CancellationToken)).ReadJsonAsync(CancellationToken);
-        Assert.AreEqual("Old", stored.GetProperty("description").GetString());
+        Assert.AreEqual("Board", (await client.GetElementAsync($"/api/boards/{boardId}", CancellationToken)).GetProperty("description").GetString());
     }
 
     [TestMethod]
@@ -235,22 +237,20 @@ public sealed class BoardsApiTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task Delete_BoardUsedByOrders_Returns409ListingEveryOrderThatUsesIt()
+    public async Task Delete_BoardUsedByOrders_Returns409WithoutListingTheOrders()
     {
         using var client = factory.CreateClient();
         var boardId = await client.CreateBoardWithNewComponentAsync(CancellationToken);
-        var january = await client.CreateOrderAsync([boardId], CancellationToken, "January batch");
-        var february = await client.CreateOrderAsync([boardId], CancellationToken, "February batch");
+        var orderId = await client.CreateOrderAsync([boardId], CancellationToken, "Secret batch");
 
         using var response = await client.DeleteAsync($"/api/boards/{boardId}", CancellationToken);
 
         response.AssertProblem(HttpStatusCode.Conflict);
         var json = await response.ReadJsonAsync(CancellationToken);
-        Assert.Contains("cannot be deleted", json.GetProperty("title").GetString()!);
-        var reasons = json.GetProperty("reasons").EnumerateArray().Select(reason => reason.GetString()!).ToList();
-        Assert.HasCount(2, reasons);
-        Assert.IsTrue(reasons.Any(reason => reason.Contains(january.ToString(), StringComparison.Ordinal) && reason.Contains("January batch", StringComparison.Ordinal)));
-        Assert.IsTrue(reasons.Any(reason => reason.Contains(february.ToString(), StringComparison.Ordinal) && reason.Contains("February batch", StringComparison.Ordinal)));
+        Assert.AreEqual("The board cannot be deleted because it is used by orders.", json.GetProperty("title").GetString());
+        Assert.IsFalse(json.TryGetProperty("reasons", out _));
+        Assert.DoesNotContain(orderId.ToString(), json.GetRawText());
+        Assert.DoesNotContain("Secret batch", json.GetRawText());
     }
 
     [TestMethod]

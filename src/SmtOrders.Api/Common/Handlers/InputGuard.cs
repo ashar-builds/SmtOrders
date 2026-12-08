@@ -10,9 +10,6 @@ internal static class InputGuard
     public static ValidationError? Id(Guid id, string name) =>
         id == Guid.Empty ? Invalid($"The field {name} must not be the empty id.") : null;
 
-    public static ValidationError? OptionalId(Guid? id, string name) =>
-        id is null ? null : Id(id.Value, name);
-
     public static ValidationError? Request(object? request)
     {
         if (request is null)
@@ -36,5 +33,5 @@ internal static class InputGuard
         return reasons.Count == 0 ? null : new ValidationError(Title, reasons);
     }
 
-    private static ValidationError Invalid(string reason) => new(Title, [reason]);
+    public static ValidationError Invalid(string reason) => new(Title, [reason]);
 }

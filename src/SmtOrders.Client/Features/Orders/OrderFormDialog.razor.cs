@@ -1,3 +1,5 @@
+using SmtOrders.Contracts.Boards;
+using SmtOrders.Client.Common.Api;
 using BlazorBlueprint.Primitives;
 using Microsoft.AspNetCore.Components;
 using SmtOrders.Client.Features.Boards;
@@ -9,8 +11,6 @@ namespace SmtOrders.Client.Features.Orders;
 
 public partial class OrderFormDialog
 {
-    private IReadOnlyList<SelectOption<Guid>> options = [];
-
     [Inject]
     private CreateOrderHandler CreateOrder { get; set; } = default!;
 
@@ -30,20 +30,20 @@ public partial class OrderFormDialog
     protected override object CreateRequest(OrderFormModel model) =>
         IsEdit ? model.ToUpdateRequest() : model.ToCreateRequest();
 
-    protected override async Task OnOpenedAsync(CancellationToken cancellationToken)
-    {
-        var result = await GetBoards.HandleAsync(cancellationToken);
+    private Task<Result<PagedResponse<BoardResponse>>> LoadCurrentAsync(ListRequest list, CancellationToken cancellationToken) =>
+        GetBoards.HandleAsync(list, Item!.Id, null, cancellationToken);
 
-        if (result.Value is ResultError error)
+    private async Task<Result<PagedResponse<SelectOption<Guid>>>> LoadChoicesAsync(ListRequest list, CancellationToken cancellationToken) =>
+        (await GetBoards.HandleAsync(list, null, null, cancellationToken)).ToOptions(board => board.Id, board => $"{board.Description} ({board.ComponentCount} components)");
+
+    private void ToggleRemoval(Guid boardId)
+    {
+        if (!Model!.RemovedBoardIds.Remove(boardId))
         {
-            Problem = error;
-            options = [];
-            return;
+            Model.RemovedBoardIds.Add(boardId);
         }
 
-        options = result.Match(
-            boards => boards.Select(board => new SelectOption<Guid>(board.Id, $"{board.Description} ({board.Components.Count} components)")).ToList(),
-            _ => []);
+        EditContext!.NotifyFieldChanged(EditContext.Field(nameof(OrderFormModel.BoardIds)));
     }
 
     protected override Task<Result<IdResponse>> SendAsync(OrderFormModel model, OrderResponse? item, CancellationToken cancellationToken) =>

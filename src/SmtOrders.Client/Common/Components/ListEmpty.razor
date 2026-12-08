@@ -1,0 +1,26 @@
+@if (Matching)
+{
+    <BbEmpty Title="No matches" Description="Try a different search or filter." data-testid="no-matches">
+        <Icon><LucideIcon Name="search" /></Icon>
+    </BbEmpty>
+}
+else
+{
+    <BbEmpty Title="@Title" Description="@Description" data-testid="empty">
+        <Icon><LucideIcon Name="@IconName" /></Icon>
+    </BbEmpty>
+}
+
+@code {
+    [Parameter]
+    public bool Matching { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Description { get; set; } = string.Empty;
+
+    [Parameter]
+    public string IconName { get; set; } = "inbox";
+}

@@ -1,4 +1,5 @@
 @page "/boards"
+@attribute [Authorize]
 @inherits ListPageBase<BoardResponse>
 @using SmtOrders.Contracts.Boards
 
@@ -11,35 +12,43 @@
         <BbButton OnClick="OpenCreate"><LucideIcon Name="plus" Class="h-4 w-4" /> New board</BbButton>
     </div>
 
-    <AsyncListView TItem="BoardResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="ReloadAsync"
-                   EmptyTitle="No boards yet" EmptyDescription="Create a board by selecting existing components." EmptyIcon="circuit-board">
-        <BbDataGrid TData="BoardResponse" Items="context" State="Grid" TableContainerClass="rounded-md border" AriaLabel="Boards" ShowSearch="true">
-            <Toolbar>
-                <ColumnPicker Columns='new[] { ("lengthMm", "Length (mm)"), ("widthMm", "Width (mm)"), ("components", "Components") }' State="Grid.Columns" Changed="StateHasChanged" />
-            </Toolbar>
-            <Columns>
-                <BbDataGridPropertyColumn TData="BoardResponse" TProp="string" Property="@(b => b.Description)" Id="description" Title="Description" Sortable="true" Filterable="true" Hideable="false" />
-                <BbDataGridPropertyColumn TData="BoardResponse" TProp="decimal" Property="@(b => b.Length)" Id="lengthMm" Title="Length (mm)" Sortable="true" />
-                <BbDataGridPropertyColumn TData="BoardResponse" TProp="decimal" Property="@(b => b.Width)" Id="widthMm" Title="Width (mm)" Sortable="true" />
-                <BbDataGridPropertyColumn TData="BoardResponse" TProp="int" Property="@(b => b.Components.Count)" Id="components" Title="Components" Sortable="true" />
-                <BbDataGridTemplateColumn TData="BoardResponse" Id="actions" Title="Actions" Width="160px" Hideable="false">
-                    <ChildContent Context="board">
-                        <div class="flex gap-1">
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"View {board.Description}")" OnClick="() => OpenDetail(board)">
-                                <LucideIcon Name="eye" Class="h-4 w-4" />
-                            </BbButton>
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {board.Description}")" OnClick="() => OpenEdit(board)">
-                                <LucideIcon Name="pencil" Class="h-4 w-4" />
-                            </BbButton>
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {board.Description}")" OnClick="() => OpenDelete(board)">
-                                <LucideIcon Name="trash-2" Class="h-4 w-4" />
-                            </BbButton>
-                        </div>
-                    </ChildContent>
-                </BbDataGridTemplateColumn>
-            </Columns>
-        </BbDataGrid>
-    </AsyncListView>
+    <EntityFilter Placeholder="Filter by component" Value="componentFilter" ValueChanged="FilterByComponentAsync" Load="LoadComponentChoicesAsync" />
+
+    @if (LoadError is not null)
+    {
+        <ProblemAlert Error="LoadError" OnRetry="ReloadAsync" />
+    }
+
+    <BbDataGrid @ref="Table" TData="BoardResponse" ItemsProvider="ProvideAsync" IsLoading="Loading" State="Grid" ItemKey="item => item.Id"
+                TableContainerClass="rounded-md border" AriaLabel="Boards" ShowSearch="true">
+        <Toolbar>
+            <ColumnPicker Columns='new[] { ("length", "Length (mm)"), ("width", "Width (mm)"), ("componentCount", "Components") }' State="Grid.Columns" Changed="StateHasChanged" />
+        </Toolbar>
+        <Columns>
+            <BbDataGridPropertyColumn TData="BoardResponse" TProp="string" Property="@(b => b.Description)" Id="description" Title="Description" Sortable="true" Hideable="false" />
+            <BbDataGridPropertyColumn TData="BoardResponse" TProp="decimal" Property="@(b => b.Length)" Id="length" Title="Length (mm)" Sortable="true" />
+            <BbDataGridPropertyColumn TData="BoardResponse" TProp="decimal" Property="@(b => b.Width)" Id="width" Title="Width (mm)" Sortable="true" />
+            <BbDataGridPropertyColumn TData="BoardResponse" TProp="int" Property="@(b => b.ComponentCount)" Id="componentCount" Title="Components" Sortable="true" />
+            <BbDataGridTemplateColumn TData="BoardResponse" Id="actions" Title="Actions" Width="160px" Hideable="false">
+                <ChildContent Context="board">
+                    <div class="flex gap-1">
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"View {board.Description}")" OnClick="() => OpenDetail(board)">
+                            <LucideIcon Name="eye" Class="h-4 w-4" />
+                        </BbButton>
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {board.Description}")" OnClick="() => OpenEdit(board)">
+                            <LucideIcon Name="pencil" Class="h-4 w-4" />
+                        </BbButton>
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {board.Description}")" OnClick="() => OpenDelete(board)">
+                            <LucideIcon Name="trash-2" Class="h-4 w-4" />
+                        </BbButton>
+                    </div>
+                </ChildContent>
+            </BbDataGridTemplateColumn>
+        </Columns>
+        <EmptyTemplate>
+            <ListEmpty Matching="@(Search is not null || componentFilter is not null)" Title="No boards yet" Description="Create a board by selecting existing components." IconName="circuit-board" />
+        </EmptyTemplate>
+    </BbDataGrid>
 </div>
 
 <BoardDetail Board="viewing" Closed="CloseDetail" />

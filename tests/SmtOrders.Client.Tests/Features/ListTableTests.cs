@@ -67,7 +67,7 @@ public sealed class ListTableTests : ClientComponentTests
             Hosts.WaitForElement(detail);
             Assert.IsEmpty(cut.FindAll($"[data-testid={testId}]"));
 
-            Hosts.Find($"{detail} button").Click();
+            Hosts.FindAll($"{detail} button")[^1].Click();
             Hosts.WaitForAssertion(() => Assert.IsEmpty(Hosts.FindAll(detail)));
         }
     }
@@ -97,11 +97,33 @@ public sealed class ListTableTests : ClientComponentTests
         Assert.IsEmpty(cut.FindAll("button[aria-label^='View ']"));
     }
 
+    private static bool IsNextPage(AngleSharp.Dom.IElement button) =>
+        $"{button.GetAttribute("aria-label")} {button.TextContent}".Contains("next", StringComparison.OrdinalIgnoreCase);
+
     [TestMethod]
-    public void Tables_ShowFiveRowsPerPage()
+    public void APageLeftEmptyByADeletion_StepsBackToTheLastPage()
+    {
+        Server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.Page(6, Enumerable.Range(1, 5).Select(Component).ToArray()));
+        Server.Respond(HttpMethod.Get, "/api/components?page=2&pageSize=5", HttpStatusCode.OK, Json.Page(5));
+        var cut = Render<ComponentsPage>();
+        cut.WaitForElement("table tbody tr");
+
+        cut.WaitForAssertion(() => Assert.IsTrue(cut.FindAll("button").Any(IsNextPage)));
+        cut.FindAll("button").First(IsNextPage).Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.HasCount(3, Server.RequestsTo(HttpMethod.Get, "/api/components"));
+            StringAssert.Contains(Server.Requests[^1].PathAndQuery, "page=1&");
+        });
+    }
+
+    [TestMethod]
+    public void Tables_AskTheApiForFiveRowsAtATime()
     {
         var cut = RenderWith<ComponentsPage>("/api/components", Component);
 
-        Assert.HasCount(5, cut.FindAll("table tbody tr"));
+        var request = Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Get, "/api/components"));
+        StringAssert.Contains(request.PathAndQuery, "page=1&pageSize=5");
     }
 }

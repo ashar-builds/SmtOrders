@@ -94,50 +94,13 @@ public sealed class SharedComponentTests : ClientComponentTests
     }
 
     [TestMethod]
-    public void AsyncListView_WhileLoading_ShowsOnlyTheLoadingState()
+    public void ListEmpty_TellsAnEmptyListFromASearchWithoutMatches()
     {
-        var cut = Render<AsyncListView<string>>(parameters => parameters
-            .Add(p => p.Items, ["a"])
-            .Add(p => p.Loading, true)
-            .Add(p => p.ChildContent, items => $"<p>{items.Count}</p>"));
+        var empty = Render<ListEmpty>(parameters => parameters.Add(p => p.Title, "No orders yet"));
+        var unmatched = Render<ListEmpty>(parameters => parameters.Add(p => p.Title, "No orders yet").Add(p => p.Matching, true));
 
-        Assert.IsNotNull(cut.Find("[data-testid=loading]"));
-        Assert.IsEmpty(cut.FindAll("p"));
-    }
-
-    [TestMethod]
-    public void AsyncListView_WithAnError_ShowsTheProblem()
-    {
-        var cut = Render<AsyncListView<string>>(parameters => parameters
-            .Add(p => p.Items, [])
-            .Add(p => p.Error, new UnexpectedError("Broken."))
-            .Add(p => p.ChildContent, items => $"<p>{items.Count}</p>"));
-
-        StringAssert.Contains(cut.Find("[data-testid=problem-alert]").TextContent, "Broken.");
-    }
-
-    [TestMethod]
-    public void AsyncListView_WithNoItems_ShowsTheEmptyState()
-    {
-        var cut = Render<AsyncListView<string>>(parameters => parameters
-            .Add(p => p.Items, [])
-            .Add(p => p.EmptyTitle, "Nothing")
-            .Add(p => p.EmptyDescription, "Add something.")
-            .Add(p => p.ChildContent, items => $"<p>{items.Count}</p>"));
-
-        var text = cut.Find("[data-testid=empty]").TextContent;
-        StringAssert.Contains(text, "Nothing");
-        StringAssert.Contains(text, "Add something.");
-    }
-
-    [TestMethod]
-    public void AsyncListView_WithItems_RendersTheChildContentWithThem()
-    {
-        var cut = Render<AsyncListView<string>>(parameters => parameters
-            .Add(p => p.Items, ["a", "b"])
-            .Add(p => p.ChildContent, items => $"<p>{items.Count} items</p>"));
-
-        Assert.AreEqual("2 items", cut.Find("p").TextContent);
+        StringAssert.Contains(empty.Find("[data-testid=empty]").TextContent, "No orders yet");
+        StringAssert.Contains(unmatched.Find("[data-testid=no-matches]").TextContent, "No matches");
     }
 
     [TestMethod]

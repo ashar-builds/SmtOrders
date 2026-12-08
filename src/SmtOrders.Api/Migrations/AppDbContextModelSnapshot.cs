@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204122328_ReusableBoardsAndComponents";
+    public override string LastMigrationId => "20261208074045_AddListIndexes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -77,6 +77,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("Description", "Id");
+
                 b.ToTable("Boards");
             });
 
@@ -95,6 +97,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("Description", "Id");
+
                 b.ToTable("Components");
             });
 
@@ -112,6 +116,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("datetimeoffset");
 
                 b.HasKey("Id");
+
+                b.HasIndex("Description", "Id");
+
+                b.HasIndex("OrderDate", "Id");
 
                 b.ToTable("Orders");
             });

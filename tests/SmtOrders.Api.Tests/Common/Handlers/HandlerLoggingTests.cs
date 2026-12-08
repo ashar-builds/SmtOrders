@@ -34,7 +34,7 @@ public sealed class HandlerLoggingTests(TestContext testContext)
     {
         var logger = new FakeLogger<GetOrderByIdHandler>();
         var id = Guid.CreateVersion7();
-        orders.GetWithBoardsAndComponentsAsync(id, CancellationToken).Returns((Order?)null);
+        orders.GetSummaryAsync(id, CancellationToken).Returns((OrderResponse?)null);
 
         await new GetOrderByIdHandler(orders, logger).HandleAsync(id, CancellationToken);
 
@@ -60,12 +60,13 @@ public sealed class HandlerLoggingTests(TestContext testContext)
     public async Task List_LogsHowManyItReturned()
     {
         var logger = new FakeLogger<GetOrdersHandler>();
-        orders.GetAllWithBoardsAndComponentsAsync(CancellationToken).Returns(new List<Order>());
+        var query = new OrderQuery();
+        orders.GetPageAsync(query, CancellationToken).Returns(new SmtOrders.Contracts.Common.PagedResponse<OrderResponse>([], 0, 1, 20));
 
-        await new GetOrdersHandler(orders, logger).HandleAsync(CancellationToken);
+        await new GetOrdersHandler(orders, logger).HandleAsync(query, CancellationToken);
 
         var outcome = Records(logger)[^1];
         Assert.AreEqual(LogLevel.Information, outcome.Level);
-        Assert.AreEqual("0 orders were returned", outcome.Message);
+        Assert.AreEqual("Returned 0 of 0 orders (page 1)", outcome.Message);
     }
 }

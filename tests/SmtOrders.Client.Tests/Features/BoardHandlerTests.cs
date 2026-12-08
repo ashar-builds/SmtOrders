@@ -1,3 +1,5 @@
+using SmtOrders.Contracts.Common;
+using SmtOrders.Client.Common.Api;
 using System.Net;
 using SmtOrders.Client.Common.Results;
 using SmtOrders.Client.Features.Boards;
@@ -17,9 +19,9 @@ public sealed class BoardHandlerTests(TestContext testContext) : HandlerTestBase
         var componentId = Guid.CreateVersion7();
         Server.Respond(HttpMethod.Get, "/api/boards", HttpStatusCode.OK, Json.List(Json.Board(entityId, "Main", 120.5m, 80m, Json.Component(componentId, "Resistor", 5))));
 
-        var result = await Handler<GetBoardsHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetBoardsHandler>().HandleAsync(new ListRequest(1, 5), null, null, CancellationToken);
 
-        var items = Success(result);
+        var items = Success(result).Items;
         Assert.HasCount(1, items);
         Assert.AreEqual(entityId, items[0].Id);
         Assert.IsEmpty(Warnings);
@@ -30,9 +32,9 @@ public sealed class BoardHandlerTests(TestContext testContext) : HandlerTestBase
     {
         Server.Respond(HttpMethod.Get, "/api/boards", HttpStatusCode.InternalServerError);
 
-        var result = await Handler<GetBoardsHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetBoardsHandler>().HandleAsync(new ListRequest(1, 5), null, null, CancellationToken);
 
-        Failure<IReadOnlyList<BoardResponse>, UnexpectedError>(result);
+        Failure<PagedResponse<BoardResponse>, UnexpectedError>(result);
         var warning = Assert.ContainsSingle(Warnings);
         Assert.Contains("Loading the boards", warning.Message);
         Assert.Contains("UnexpectedError", warning.Message);
@@ -43,9 +45,9 @@ public sealed class BoardHandlerTests(TestContext testContext) : HandlerTestBase
     {
         Server.Fail(HttpMethod.Get, "/api/boards", new HttpRequestException("down"));
 
-        var result = await Handler<GetBoardsHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetBoardsHandler>().HandleAsync(new ListRequest(1, 5), null, null, CancellationToken);
 
-        Failure<IReadOnlyList<BoardResponse>, UnavailableError>(result);
+        Failure<PagedResponse<BoardResponse>, UnavailableError>(result);
     }
 
     [TestMethod]
@@ -83,11 +85,11 @@ public sealed class BoardHandlerTests(TestContext testContext) : HandlerTestBase
         var componentId = Guid.CreateVersion7();
         Server.Respond(HttpMethod.Put, $"/api/boards/{entityId}", HttpStatusCode.OK, Json.Id(entityId));
 
-        var result = await Handler<UpdateBoardHandler>().HandleAsync(entityId, new UpdateBoardRequest { Description = "Main B", Length = 130m, Width = 85.25m, ComponentIds = [componentId] }, CancellationToken);
+        var result = await Handler<UpdateBoardHandler>().HandleAsync(entityId, new UpdateBoardRequest { Description = "Main B", Length = 130m, Width = 85.25m, AddComponentIds = [componentId] }, CancellationToken);
 
         Assert.AreEqual(entityId, Success(result).Id);
         var request = Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Put, $"/api/boards/{entityId}"));
-        Assert.AreEqual($"{{\"description\":\"Main B\",\"length\":130,\"width\":85.25,\"componentIds\":[\"{componentId}\"]}}", request.Body);
+        Assert.AreEqual($"{{\"description\":\"Main B\",\"length\":130,\"width\":85.25,\"addComponentIds\":[\"{componentId}\"],\"removeComponentIds\":[]}}", request.Body);
     }
 
     [TestMethod]
@@ -97,7 +99,7 @@ public sealed class BoardHandlerTests(TestContext testContext) : HandlerTestBase
         var componentId = Guid.CreateVersion7();
         Server.Problem(HttpMethod.Put, $"/api/boards/{entityId}", HttpStatusCode.NotFound, "It was not found.");
 
-        var result = await Handler<UpdateBoardHandler>().HandleAsync(entityId, new UpdateBoardRequest { Description = "Main B", Length = 130m, Width = 85.25m, ComponentIds = [componentId] }, CancellationToken);
+        var result = await Handler<UpdateBoardHandler>().HandleAsync(entityId, new UpdateBoardRequest { Description = "Main B", Length = 130m, Width = 85.25m, AddComponentIds = [componentId] }, CancellationToken);
 
         Assert.AreEqual("It was not found.", Failure<SmtOrders.Contracts.Common.IdResponse, NotFoundError>(result).Title);
         Assert.Contains("Updating a board", Assert.ContainsSingle(Warnings).Message);

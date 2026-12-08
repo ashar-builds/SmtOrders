@@ -1,9 +1,10 @@
+using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Orders;
 using System.Net;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
-using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Orders;
 using SmtOrders.Api.Tests.Support;
 
@@ -123,8 +124,8 @@ public sealed class CorsApiTests(TestContext testContext) : IDisposable
     public async Task ServerError_FromAllowedOrigin_StillCarriesTheAllowOriginHeader()
     {
         var failing = Substitute.For<IOrderRepository>();
-        failing.GetAllWithBoardsAndComponentsAsync(Arg.Any<CancellationToken>())
-            .Returns<IReadOnlyList<Order>>(_ => throw new InvalidOperationException("boom"));
+        failing.GetPageAsync(Arg.Any<OrderQuery>(), Arg.Any<CancellationToken>())
+            .Returns<PagedResponse<OrderResponse>>(_ => throw new InvalidOperationException("boom"));
         using var failingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IOrderRepository>();

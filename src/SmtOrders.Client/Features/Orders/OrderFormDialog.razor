@@ -1,22 +1,46 @@
 @inherits FormDialogBase<OrderFormModel, OrderResponse>
+@using SmtOrders.Contracts.Boards
 @using SmtOrders.Contracts.Orders
 
 <BbDialog Open="Open" OpenChanged="OpenChanged">
     <BbDialogContent>
         <BbDialogHeader>
             <BbDialogTitle>@(IsEdit ? "Edit order" : "New order")</BbDialogTitle>
-            <BbDialogDescription>Select the existing boards the order contains. At least one is required.</BbDialogDescription>
+            <BbDialogDescription>An order needs at least one board.</BbDialogDescription>
         </BbDialogHeader>
         @if (EditContext is not null && Model is not null)
         {
             <EditForm EditContext="EditContext" OnSubmit="SubmitAsync" novalidate>
-                <div class="space-y-4 py-4">
+                <div class="max-h-[60vh] space-y-4 overflow-y-auto px-1 py-4">
                     <ProblemAlert Error="Problem" />
                     <BbFormFieldInput TValue="string" @bind-Value="Model.Description" Label="Description *" UpdateTiming="UpdateTiming.Immediate" Placeholder="Batch 42 for line 3" Required="true" />
                     <BbFormFieldDateTimePicker @bind-Value="Model.OrderDate" Label="Order date *" TimeFormat="TimeFormat.Hour24" Placeholder="Pick a date and time..." Required="true" />
-                    <BbFormFieldMultiSelect TValue="Guid" @bind-Values="Model.BoardIds" Options="options" Label="Boards *"
-                                            Placeholder="Select boards..." SearchPlaceholder="Search boards..."
-                                            EmptyMessage="No boards found. Create one first." PopoverWidth="w-[420px]" Required="true" />
+                    @if (IsEdit)
+                    {
+                        <div class="space-y-2" data-testid="current-boards">
+                            <p class="text-sm font-medium">
+                                Current boards (@Model.CurrentBoardCount)
+                                @if (Model.RemovedBoardIds.Count > 0)
+                                {
+                                    <span class="text-muted-foreground">@Model.RemovedBoardIds.Count to remove</span>
+                                }
+                            </p>
+                            <PagedList TItem="BoardResponse" @key="Item!.Id" Load="LoadCurrentAsync">
+                                <ChildContent Context="board">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="@(Model.RemovedBoardIds.Contains(board.Id) ? "wrap-anywhere line-through text-muted-foreground" : "wrap-anywhere")">@board.Description</span>
+                                        <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small"
+                                                  AriaLabel="@($"{(Model.RemovedBoardIds.Contains(board.Id) ? "Keep" : "Remove")} {board.Description}")"
+                                                  OnClick="() => ToggleRemoval(board.Id)">
+                                            @(Model.RemovedBoardIds.Contains(board.Id) ? "Undo" : "Remove")
+                                        </BbButton>
+                                    </div>
+                                </ChildContent>
+                            </PagedList>
+                        </div>
+                    }
+                    <EntityPicker Label="@(IsEdit ? "Add boards" : "Boards *")" @bind-Values="Model.BoardIds" Load="LoadChoicesAsync"
+                                  Placeholder="Select boards..." SearchPlaceholder="Search boards..." EmptyMessage="No boards found. Create one first." />
                 </div>
                 <BbDialogFooter>
                     <BbDialogClose>

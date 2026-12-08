@@ -10,7 +10,7 @@ public sealed class RequestLogLevelTests
     [TestMethod]
     [DataRow("/api/orders", 200, LogEventLevel.Information)]
     [DataRow("/api/orders", 404, LogEventLevel.Warning)]
-    [DataRow("/api/orders", 499, LogEventLevel.Warning)]
+    [DataRow("/api/orders", 499, LogEventLevel.Information)]
     [DataRow("/api/orders", 500, LogEventLevel.Error)]
     [DataRow("/health/ready", 200, LogEventLevel.Debug)]
     [DataRow("/health/live", 200, LogEventLevel.Debug)]

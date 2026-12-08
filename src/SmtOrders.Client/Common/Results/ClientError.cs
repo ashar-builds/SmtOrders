@@ -7,3 +7,7 @@ public sealed record FieldValidationError(string Title, IReadOnlyDictionary<stri
 public sealed record UnavailableError(string Title) : ResultError(Title);
 
 public sealed record UnexpectedError(string Title) : ResultError(Title);
+
+public sealed record ThrottledError(string Title) : ResultError(Title);
+
+public sealed record AccessError(string Title) : ResultError(Title);

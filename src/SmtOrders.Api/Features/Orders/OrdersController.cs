@@ -6,19 +6,22 @@ using SmtOrders.Contracts.Validation;
 
 namespace SmtOrders.Api.Features.Orders;
 
-/// <summary>Manages orders and, through them, the boards and components they contain.</summary>
+/// <summary>Manages orders and which boards they include.</summary>
 [Route("api/orders")]
 public sealed class OrdersController : ApiControllerBase
 {
-    /// <summary>Gets all orders with their boards and components.</summary>
+    /// <summary>Gets one page of orders.</summary>
+    /// <param name="query">The page, search, sort order and filters.</param>
     [HttpGet]
-    [ProducesResponseType<IReadOnlyList<OrderResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<OrderResponse>>> GetAll(
+    [ValidationProblemResponse]
+    [ProducesResponseType<PagedResponse<OrderResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResponse<OrderResponse>>> GetAll(
+        [FromQuery] OrderQuery query,
         [FromServices] GetOrdersHandler handler,
         CancellationToken cancellationToken) =>
-        ToOk(await handler.HandleAsync(cancellationToken));
+        ToOk(await handler.HandleAsync(query, cancellationToken));
 
-    /// <summary>Gets an order with its boards and components.</summary>
+    /// <summary>Gets an order.</summary>
     /// <param name="id">The identifier of the order.</param>
     [HttpGet("{id:guid}")]
     [ValidationProblemResponse]
@@ -42,7 +45,7 @@ public sealed class OrdersController : ApiControllerBase
         CancellationToken cancellationToken) =>
         ToCreated(await handler.HandleAsync(request, cancellationToken), nameof(GetById), created => new { id = created.Id });
 
-    /// <summary>Updates an order and replaces the boards it includes.</summary>
+    /// <summary>Updates an order, adding and removing boards.</summary>
     /// <param name="id">The identifier of the order.</param>
     /// <param name="request">The new data of the order.</param>
     [HttpPut("{id:guid}")]

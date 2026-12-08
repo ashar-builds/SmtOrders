@@ -19,24 +19,24 @@ src/SmtOrders.Api
 ├── Program.cs                      composition root
 ├── Domain/                         Order, Board, Component, IEntity
 ├── Common/
-│   ├── Api/                        OpenAPI, ProblemDetails, CORS
+│   ├── Api/                        OpenAPI, ProblemDetails, CORS, sign-in, rate limit
 │   ├── Controllers/                ApiControllerBase, problem response attributes
 │   ├── Handlers/                   IHandler, registration, InputGuard, Selection
 │   ├── Health/                     liveness and readiness checks
 │   ├── Logging/                    Serilog setup, request IDs
 │   ├── Middleware/                 GlobalExceptionHandler
-│   ├── Options/                    DatabaseOptions, AllowedOriginsOptions
-│   └── Persistence/                AppDbContext, configurations, repository, migrator
+│   ├── Options/                    DatabaseOptions, AllowedOriginsOptions, RateLimitOptions
+│   └── Persistence/                AppDbContext, configurations, repository, paging, migrator
 ├── Features/
-│   ├── Orders/                     one file per use case, controller, repository, mapping, errors
+│   ├── Orders/                     one file per use case, controller, repository, errors
 │   ├── Boards/                     same shape
 │   └── Components/                 same shape
 └── Migrations/
 
 src/SmtOrders.Contracts
 ├── Orders|Boards|Components/       request and response records
-├── Common/                         DomainRules, ApiJson, ApiProblem, IdResponse
-├── Validation/                     [Dimension], [Quantity], [DistinctNonEmpty], [NotEmptyGuid]
+├── Common/                         DomainRules, ApiJson, ApiProblem, IdResponse, paging
+├── Validation/                     [Dimension], [Quantity], [DistinctNonEmpty], [DistinctIds], [NotEmptyGuid]
 └── Results/                        Result<T> union, ResultError types, Unit
 ```
 
@@ -48,14 +48,14 @@ classDiagram
         +Guid Id
         +string Description
         +DateTimeOffset OrderDate
-        +ReplaceBoards(boards)
+        +ChangeBoards(add, removeIds)
     }
     class Board {
         +Guid Id
         +string Description
         +decimal Length
         +decimal Width
-        +ReplaceComponents(components)
+        +ChangeComponents(add, removeIds)
     }
     class Component {
         +Guid Id
@@ -112,9 +112,9 @@ sequenceDiagram
     participant H as DeleteBoardHandler
     participant R as BoardRepository
     C->>H: DELETE /api/boards/{id}
-    H->>R: GetWithOrdersAsync(id)
-    R-->>H: board used by 2 orders
-    H-->>C: 409 with one reason per order
+    H->>R: IsUsedByAnOrderAsync(id)
+    R-->>H: yes
+    H-->>C: 409, without listing the orders
 ```
 
 ## Core types

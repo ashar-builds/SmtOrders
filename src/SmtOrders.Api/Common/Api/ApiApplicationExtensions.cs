@@ -11,9 +11,13 @@ public static class ApiApplicationExtensions
     {
         app.UseMiddleware<RequestIdMiddleware>();
         app.UseSerilogRequestLogging(options => options.GetLevel = RequestLogLevel.For);
+        app.UseMiddleware<CorsRejectionLogging>();
         app.UseCors(CorsServiceCollectionExtensions.PolicyName);
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+        app.UseAuthentication();
+        app.UseRateLimiter();
+        app.UseAuthorization();
 
         if (app.Environment.IsDevelopment())
         {
@@ -21,7 +25,7 @@ public static class ApiApplicationExtensions
             app.MapScalarApiReference();
         }
 
-        app.MapControllers();
+        app.MapControllers().RequireAuthorization(AuthenticationServiceCollectionExtensions.AccessPolicy);
         app.MapHealth();
 
         return app;

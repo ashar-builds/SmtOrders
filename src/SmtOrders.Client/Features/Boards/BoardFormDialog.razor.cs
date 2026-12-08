@@ -1,3 +1,5 @@
+using SmtOrders.Contracts.Components;
+using SmtOrders.Client.Common.Api;
 using BlazorBlueprint.Primitives;
 using Microsoft.AspNetCore.Components;
 using SmtOrders.Client.Features.Components;
@@ -9,8 +11,6 @@ namespace SmtOrders.Client.Features.Boards;
 
 public partial class BoardFormDialog
 {
-    private IReadOnlyList<SelectOption<Guid>> options = [];
-
     [Inject]
     private CreateBoardHandler CreateBoard { get; set; } = default!;
 
@@ -27,20 +27,20 @@ public partial class BoardFormDialog
     protected override object CreateRequest(BoardFormModel model) =>
         IsEdit ? model.ToUpdateRequest() : model.ToCreateRequest();
 
-    protected override async Task OnOpenedAsync(CancellationToken cancellationToken)
-    {
-        var result = await GetComponents.HandleAsync(cancellationToken);
+    private Task<Result<PagedResponse<ComponentResponse>>> LoadCurrentAsync(ListRequest list, CancellationToken cancellationToken) =>
+        GetComponents.HandleAsync(list, Item!.Id, cancellationToken);
 
-        if (result.Value is ResultError error)
+    private async Task<Result<PagedResponse<SelectOption<Guid>>>> LoadChoicesAsync(ListRequest list, CancellationToken cancellationToken) =>
+        (await GetComponents.HandleAsync(list, null, cancellationToken)).ToOptions(component => component.Id, component => $"{component.Description} (qty {component.Quantity})");
+
+    private void ToggleRemoval(Guid componentId)
+    {
+        if (!Model!.RemovedComponentIds.Remove(componentId))
         {
-            Problem = error;
-            options = [];
-            return;
+            Model.RemovedComponentIds.Add(componentId);
         }
 
-        options = result.Match(
-            components => components.Select(component => new SelectOption<Guid>(component.Id, $"{component.Description} (qty {component.Quantity})")).ToList(),
-            _ => []);
+        EditContext!.NotifyFieldChanged(EditContext.Field(nameof(BoardFormModel.ComponentIds)));
     }
 
     protected override Task<Result<IdResponse>> SendAsync(BoardFormModel model, BoardResponse? item, CancellationToken cancellationToken) =>

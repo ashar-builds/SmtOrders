@@ -51,9 +51,7 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
 
     protected abstract Task<Result<IdResponse>> SendAsync(TModel model, TItem? item, CancellationToken cancellationToken);
 
-    protected virtual Task OnOpenedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    protected override async Task OnParametersSetAsync()
+    protected override void OnParametersSet()
     {
         var opening = Open && !wasOpen;
         wasOpen = Open;
@@ -69,16 +67,8 @@ public abstract class FormDialogBase<TModel, TItem> : CancellableComponentBase
         submitter = new FormSubmitter(EditContext);
         Problem = null;
 
-        try
-        {
-            var mode = IsEdit ? "edit" : "create";
-            Logger.FormOpened(mode);
-            await OnOpenedAsync(CancellationToken);
-        }
-        catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
-        {
-            Logger.DialogCancelled();
-        }
+        var mode = IsEdit ? "edit" : "create";
+        Logger.FormOpened(mode);
     }
 
     protected async Task SubmitAsync()

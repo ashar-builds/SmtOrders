@@ -34,7 +34,7 @@ public sealed partial class CreateOrderHandler(
         }
 
         var order = new Order { Description = request.Description, OrderDate = request.OrderDate };
-        order.ReplaceBoards(selected);
+        order.ChangeBoards(selected, []);
 
         orders.Add(order);
         logger.Saving(Operation);

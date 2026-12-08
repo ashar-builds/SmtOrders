@@ -12,7 +12,7 @@ internal sealed class ClientCorsPolicySetup(IOptions<AllowedOriginsOptions> orig
         options.AddPolicy(CorsServiceCollectionExtensions.PolicyName, policy => policy
             .WithOrigins(origins.Value.AllowedOrigins)
             .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete)
-            .WithHeaders(HeaderNames.ContentType, RequestHeaders.RequestId)
-            .WithExposedHeaders(HeaderNames.Location, RequestHeaders.RequestId)
+            .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType, RequestHeaders.RequestId)
+            .WithExposedHeaders(HeaderNames.Location, HeaderNames.RetryAfter, RequestHeaders.RequestId)
             .SetPreflightMaxAge(TimeSpan.FromMinutes(10)));
 }

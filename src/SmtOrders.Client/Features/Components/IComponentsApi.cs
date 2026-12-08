@@ -7,7 +7,8 @@ namespace SmtOrders.Client.Features.Components;
 public interface IComponentsApi
 {
     [Get("/api/components")]
-    Task<IApiResponse<IReadOnlyList<ComponentResponse>>> GetComponentsAsync(CancellationToken cancellationToken);
+    Task<IApiResponse<PagedResponse<ComponentResponse>>> GetComponentsAsync(
+        int page, int pageSize, string? search, string? sortBy, bool? descending, Guid? boardId, CancellationToken cancellationToken);
 
     [Post("/api/components")]
     Task<IApiResponse<IdResponse>> CreateComponentAsync([Body] CreateComponentRequest request, CancellationToken cancellationToken);

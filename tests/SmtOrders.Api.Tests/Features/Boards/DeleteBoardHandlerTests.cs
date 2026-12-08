@@ -12,71 +12,56 @@ namespace SmtOrders.Api.Tests.Features.Boards;
 public sealed class DeleteBoardHandlerTests(TestContext testContext)
 {
     private readonly IBoardRepository repository = Substitute.For<IBoardRepository>();
-
     private readonly FakeLogger<DeleteBoardHandler> logger = new();
 
     private CancellationToken CancellationToken => testContext.CancellationToken;
 
-    [TestMethod]
-    public async Task HandleAsync_BoardNoOrderUses_RemovesSavesAndLogs()
+    private Board Existing(bool inUse)
     {
-        var board = TestData.NewBoard("Board", TestData.NewComponent());
-        repository.GetWithOrdersAsync(board.Id, CancellationToken).Returns(board);
+        var board = TestData.NewBoard();
+        repository.FindAsync(board.Id, CancellationToken).Returns(board);
+        repository.IsUsedByAnOrderAsync(board.Id, CancellationToken).Returns(inUse);
+        return board;
+    }
+
+    private FakeLogRecord Outcome() =>
+        Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
+
+    [TestMethod]
+    public async Task HandleAsync_UnusedBoard_RemovesSavesAndLogs()
+    {
+        var board = Existing(inUse: false);
 
         var result = await new DeleteBoardHandler(repository, logger).HandleAsync(board.Id, CancellationToken);
 
         Assert.AreEqual(Unit.Value, ResultAssert.Succeeded(result));
         repository.Received(1).Remove(board);
         await repository.Received(1).SaveChangesAsync(CancellationToken);
-        Assert.AreEqual(LogLevel.Information, Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information)).Level);
+        Assert.AreEqual(LogLevel.Information, Outcome().Level);
     }
 
     [TestMethod]
-    public async Task HandleAsync_BoardUsedByOrders_ReturnsConflictListingEachOrder()
+    public async Task HandleAsync_BoardInUse_ReturnsAConflictThatListsNothing()
     {
-        var board = TestData.NewBoard();
-        var january = TestData.NewOrder("January batch", board);
-        var february = TestData.NewOrder("February batch", board);
-        repository.GetWithOrdersAsync(board.Id, CancellationToken).Returns(board);
+        var board = Existing(inUse: true);
 
         var result = await new DeleteBoardHandler(repository, logger).HandleAsync(board.Id, CancellationToken);
 
         var error = ResultAssert.Failed<Unit, ConflictError>(result);
-        Assert.Contains("cannot be deleted", error.Title);
-        Assert.HasCount(2, error.Reasons);
-        Assert.Contains(january.Id.ToString(), error.Reasons[0]);
-        Assert.Contains("January batch", error.Reasons[0]);
-        Assert.Contains(february.Id.ToString(), error.Reasons[1]);
-        Assert.Contains("February batch", error.Reasons[1]);
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_BoardUsedByOrders_DoesNotRemoveOrSaveAndLogsWarning()
-    {
-        var board = TestData.NewBoard();
-        TestData.NewOrder("Order", board);
-        repository.GetWithOrdersAsync(board.Id, CancellationToken).Returns(board);
-
-        await new DeleteBoardHandler(repository, logger).HandleAsync(board.Id, CancellationToken);
-
+        Assert.AreEqual("The board cannot be deleted because it is used by orders.", error.Title);
+        Assert.IsEmpty(error.Reasons);
         repository.DidNotReceive().Remove(Arg.Any<Board>());
-        await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
-        Assert.AreEqual(LogLevel.Warning, record.Level);
-        Assert.Contains(board.Id.ToString(), record.Message);
+        Assert.AreEqual(LogLevel.Warning, Outcome().Level);
     }
 
     [TestMethod]
-    public async Task HandleAsync_UnknownBoard_ReturnsNotFoundAndDoesNothing()
+    public async Task HandleAsync_UnknownBoard_ReturnsNotFound()
     {
         var id = Guid.CreateVersion7();
-        repository.GetWithOrdersAsync(id, CancellationToken).Returns((Board?)null);
 
         var result = await new DeleteBoardHandler(repository, logger).HandleAsync(id, CancellationToken);
 
-        var error = ResultAssert.Failed<Unit, NotFoundError>(result);
-        Assert.Contains(id.ToString(), error.Title);
+        Assert.Contains(id.ToString(), ResultAssert.Failed<Unit, NotFoundError>(result).Title);
         repository.DidNotReceive().Remove(Arg.Any<Board>());
-        await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

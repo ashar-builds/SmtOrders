@@ -18,7 +18,7 @@ public sealed partial class GetOrderByIdHandler(IOrderRepository repository, ILo
             return invalid;
         }
 
-        var order = await repository.GetWithBoardsAndComponentsAsync(id, cancellationToken);
+        var order = await repository.GetSummaryAsync(id, cancellationToken);
 
         if (order is null)
         {
@@ -27,7 +27,7 @@ public sealed partial class GetOrderByIdHandler(IOrderRepository repository, ILo
         }
 
         LogOrderReturned(id);
-        return order.ToResponse();
+        return order;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderId} was returned")]

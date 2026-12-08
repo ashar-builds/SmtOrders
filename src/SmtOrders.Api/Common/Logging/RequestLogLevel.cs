@@ -17,7 +17,7 @@ public static class RequestLogLevel
             return LogEventLevel.Debug;
         }
 
-        return context.Response.StatusCode >= StatusCodes.Status400BadRequest
+        return context.Response.StatusCode is >= StatusCodes.Status400BadRequest and not StatusCodes.Status499ClientClosedRequest
             ? LogEventLevel.Warning
             : LogEventLevel.Information;
     }

@@ -49,19 +49,41 @@ public sealed class FormModelTests
     }
 
     [TestMethod]
-    public void BoardForm_FromAnExistingBoard_SelectsItsComponentsAndRoundTripsIntoBothRequests()
+    public void BoardForm_FromAnExistingBoard_StartsWithNothingToAddOrRemove()
     {
-        var board = new BoardResponse(BoardId, "Main", 120.5m, 80m, [new ComponentResponse(ComponentId, "Resistor", 25)]);
+        var model = BoardFormModel.From(new BoardResponse(BoardId, "Main", 120.5m, 80m, 3));
 
-        var model = BoardFormModel.From(board);
+        Assert.AreEqual(3, model.CurrentComponentCount);
+        Assert.IsEmpty(model.ComponentIds);
+        Assert.IsEmpty(model.RemovedComponentIds);
+    }
 
-        CollectionAssert.AreEqual(new[] { ComponentId }, model.ComponentIds.ToArray());
-        var create = model.ToCreateRequest();
-        Assert.AreEqual("Main", create.Description);
-        Assert.AreEqual(120.5m, create.Length);
-        Assert.AreEqual(80m, create.Width);
-        CollectionAssert.AreEqual(new[] { ComponentId }, create.ComponentIds.ToArray());
-        CollectionAssert.AreEqual(new[] { ComponentId }, model.ToUpdateRequest().ComponentIds.ToArray());
+    [TestMethod]
+    public void BoardForm_ToUpdateRequest_SendsWhatToAddAndRemove()
+    {
+        var removed = Guid.CreateVersion7();
+        var model = BoardFormModel.From(new BoardResponse(BoardId, "Main", 120.5m, 80m, 3));
+        model.ComponentIds = [ComponentId];
+        model.RemovedComponentIds.Add(removed);
+
+        var update = model.ToUpdateRequest();
+
+        CollectionAssert.AreEqual(new[] { ComponentId }, update.AddComponentIds.ToArray());
+        CollectionAssert.AreEqual(new[] { removed }, update.RemoveComponentIds.ToArray());
+    }
+
+    [TestMethod]
+    public void BoardForm_RemovingEveryComponent_IsInvalidUntilOneIsAdded()
+    {
+        var model = BoardFormModel.From(new BoardResponse(BoardId, "Main", 120.5m, 80m, 1));
+        model.RemovedComponentIds.Add(Guid.CreateVersion7());
+        var context = new System.ComponentModel.DataAnnotations.ValidationContext(model);
+
+        var invalid = Assert.ContainsSingle(model.Validate(context));
+        model.ComponentIds = [ComponentId];
+
+        Assert.AreEqual("A board needs at least one component.", invalid.ErrorMessage);
+        Assert.IsEmpty(model.Validate(context));
     }
 
     [TestMethod]
@@ -76,15 +98,15 @@ public sealed class FormModelTests
     }
 
     [TestMethod]
-    public void OrderForm_FromAnExistingOrder_ShowsTheDateInLocalTimeAndSelectsItsBoards()
+    public void OrderForm_FromAnExistingOrder_ShowsTheDateInLocalTimeAndCountsItsBoards()
     {
         var placed = new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero);
-        var order = new OrderResponse(Guid.CreateVersion7(), "Batch", placed, [new BoardResponse(BoardId, "Main", 1m, 1m, [])]);
 
-        var model = OrderFormModel.From(order, TimeProvider.System);
+        var model = OrderFormModel.From(new OrderResponse(Guid.CreateVersion7(), "Batch", placed, 2), TimeProvider.System);
 
         Assert.AreEqual(placed.LocalDateTime, model.OrderDate);
-        CollectionAssert.AreEqual(new[] { BoardId }, model.BoardIds.ToArray());
+        Assert.AreEqual(2, model.CurrentBoardCount);
+        Assert.IsEmpty(model.BoardIds);
     }
 
     [TestMethod]
@@ -98,7 +120,7 @@ public sealed class FormModelTests
 
         Assert.AreEqual(local, create.OrderDate.LocalDateTime);
         Assert.AreEqual(create.OrderDate, update.OrderDate);
-        CollectionAssert.AreEqual(new[] { BoardId }, update.BoardIds.ToArray());
+        CollectionAssert.AreEqual(new[] { BoardId }, update.AddBoardIds.ToArray());
     }
 
     [TestMethod]

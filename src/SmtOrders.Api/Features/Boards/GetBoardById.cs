@@ -18,7 +18,7 @@ public sealed partial class GetBoardByIdHandler(IBoardRepository repository, ILo
             return invalid;
         }
 
-        var board = await repository.GetDetailsAsync(id, cancellationToken);
+        var board = await repository.GetSummaryAsync(id, cancellationToken);
 
         if (board is null)
         {
@@ -27,7 +27,7 @@ public sealed partial class GetBoardByIdHandler(IBoardRepository repository, ILo
         }
 
         LogBoardReturned(id);
-        return board.ToResponse();
+        return board;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Board {BoardId} was returned")]

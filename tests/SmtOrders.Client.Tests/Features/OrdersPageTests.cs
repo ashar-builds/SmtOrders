@@ -56,7 +56,7 @@ public sealed class OrdersPageTests : ClientComponentTests
     [TestMethod]
     public void Render_WithNoOrders_ShowsTheEmptyState()
     {
-        Server.Respond(HttpMethod.Get, "/api/orders", HttpStatusCode.OK, "[]");
+        Server.Respond(HttpMethod.Get, "/api/orders", HttpStatusCode.OK, Json.List());
 
         var cut = Render<OrdersPage>();
 
@@ -74,21 +74,28 @@ public sealed class OrdersPageTests : ClientComponentTests
     }
 
     [TestMethod]
-    public void View_ShowsTheOrderTreeWithBoardsAndComponents()
+    public void View_LoadsTheBoardsThenTheComponentsOfTheBoardThatIsOpened()
     {
         var cut = RenderLoaded();
+        Server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List(Json.Component(ResistorId, "Resistor 10k", 25)));
+        Assert.IsEmpty(Server.RequestsTo(HttpMethod.Get, "/api/boards"));
 
         cut.Find("button[aria-label='View Batch 42']").Click();
 
-        cut.WaitForAssertion(() =>
+        Hosts.WaitForAssertion(() =>
         {
             var detail = Hosts.Find("[data-testid=order-detail]").TextContent;
-            StringAssert.Contains(detail, "Batch 42");
             StringAssert.Contains(detail, "Boards (2)");
             StringAssert.Contains(detail, "Main control board");
-            StringAssert.Contains(detail, "Resistor 10k");
             StringAssert.Contains(detail, "Power board");
         });
+        StringAssert.EndsWith(Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Get, "/api/boards")).PathAndQuery, $"orderId={FirstOrderId}");
+        Assert.IsEmpty(Server.RequestsTo(HttpMethod.Get, "/api/components"));
+
+        Hosts.Find("button[aria-label='Show the components of Main control board']").Click();
+
+        Hosts.WaitForAssertion(() => StringAssert.Contains(Hosts.Find("[data-testid=order-detail]").TextContent, "Resistor 10k"));
+        StringAssert.EndsWith(Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Get, "/api/components")).PathAndQuery, $"boardId={MainBoardId}");
     }
 
     [TestMethod]
@@ -126,15 +133,16 @@ public sealed class OrdersPageTests : ClientComponentTests
     }
 
     [TestMethod]
-    public void Create_OffersTheExistingBoardsAsOptions()
+    public void Create_LoadsTheBoardChoicesOnlyWhenThePickerIsOpened()
     {
         var cut = RenderLoaded();
-
         cut.Find("button:contains('New order')").Click();
         Hosts.WaitForElement("[role=dialog] form");
+        Assert.IsEmpty(Server.RequestsTo(HttpMethod.Get, "/api/boards"));
 
-        Hosts.WaitForAssertion(() =>
-            Assert.HasCount(2, Hosts.FindComponent<BlazorBlueprint.Components.BbFormFieldMultiSelect<Guid>>().Instance.Options!));
+        OpenPicker();
+
+        Hosts.WaitForAssertion(() => Assert.HasCount(2, Hosts.FindComponent<BlazorBlueprint.Components.BbFormFieldMultiSelect<Guid>>().Instance.Options!));
     }
 
     [TestMethod]
@@ -174,33 +182,28 @@ public sealed class OrdersPageTests : ClientComponentTests
         Server.Respond(HttpMethod.Get, "/api/boards", HttpStatusCode.InternalServerError);
         var cut = Render<OrdersPage>();
         cut.WaitForAssertion(() => Assert.HasCount(2, cut.FindAll("table tbody tr")));
-
         cut.Find("button:contains('New order')").Click();
+        Hosts.WaitForElement("[role=dialog] form");
+
+        OpenPicker();
 
         Hosts.WaitForAssertion(() => Assert.IsNotNull(Hosts.Find("[role=dialog] [data-testid=problem-alert]")));
     }
 
     [TestMethod]
-    public async Task Edit_PrefillsTheOrderAndPutsTheReplacedSelection()
+    public void Edit_ListsTheCurrentBoardsAndPutsWhatToRemove()
     {
         var cut = RenderLoaded();
         Server.Respond(HttpMethod.Put, $"/api/orders/{FirstOrderId}", HttpStatusCode.OK, Json.Id(FirstOrderId));
 
         cut.Find("button[aria-label='Edit Batch 42']").Click();
-        Hosts.WaitForElement("[role=dialog] form");
-        Hosts.WaitForAssertion(() =>
-        {
-            var selected = Hosts.FindComponent<BlazorBlueprint.Components.BbFormFieldMultiSelect<Guid>>().Instance.Values!;
-            CollectionAssert.AreEquivalent(new[] { MainBoardId, PowerBoardId }, selected.ToArray());
-        });
-        await SetSelectionAsync("Boards", PowerBoardId);
+        Hosts.WaitForElement("button[aria-label='Remove Power board']").Click();
         SubmitDialog();
 
         Hosts.WaitForAssertion(() => Assert.IsEmpty(Hosts.FindAll("[role=dialog]")));
-        var body = JsonElement.Parse(Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Put, $"/api/orders/{FirstOrderId}")).Body!);
-        Assert.AreEqual("Batch 42", body.GetProperty("description").GetString());
-        CollectionAssert.AreEqual(new[] { PowerBoardId }, body.GetProperty("boardIds").EnumerateArray().Select(id => id.GetGuid()).ToArray());
-        Toasts.WaitForAssertion(() => StringAssert.Contains(Toasts.Markup, "The order was updated."));
+        var request = Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Put, $"/api/orders/{FirstOrderId}"));
+        StringAssert.Contains(request.Body, "\"addBoardIds\":[]");
+        StringAssert.Contains(request.Body, $"\"removeBoardIds\":[\"{PowerBoardId}\"]");
     }
 
     [TestMethod]

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace SmtOrders.Client.Tests.Support;
 
-internal sealed record RecordedRequest(HttpMethod Method, string PathAndQuery, string? Body, string Origin, string? RequestId);
+internal sealed record RecordedRequest(HttpMethod Method, string PathAndQuery, string? Body, string Origin, string? RequestId, string? Authorization);
 
 internal sealed class FakeApiServer : HttpMessageHandler
 {
@@ -52,7 +52,10 @@ internal sealed class FakeApiServer : HttpMessageHandler
     }
 
     public IReadOnlyList<RecordedRequest> RequestsTo(HttpMethod method, string path) =>
-        Requests.Where(request => request.Method == method && request.PathAndQuery == path).ToList();
+        Requests.Where(request => request.Method == method && Matches(path, request.PathAndQuery)).ToList();
+
+    private static bool Matches(string expected, string pathAndQuery) =>
+        expected.Contains('?', StringComparison.Ordinal) ? expected == pathAndQuery : expected == pathAndQuery.Split('?')[0];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -64,10 +67,10 @@ internal sealed class FakeApiServer : HttpMessageHandler
         lock (requests)
         {
             var requestId = request.Headers.TryGetValues("X-Request-ID", out var values) ? values.Single() : null;
-            requests.Add(new RecordedRequest(request.Method, pathAndQuery, body, request.RequestUri.GetLeftPart(UriPartial.Authority), requestId));
+            requests.Add(new RecordedRequest(request.Method, pathAndQuery, body, request.RequestUri.GetLeftPart(UriPartial.Authority), requestId, request.Headers.Authorization?.ToString()));
         }
 
-        var route = routes.FirstOrDefault(candidate => candidate.Method == request.Method && candidate.Path == pathAndQuery);
+        var route = routes.FirstOrDefault(candidate => candidate.Method == request.Method && Matches(candidate.Path, pathAndQuery));
 
         var response = route.Respond is null
             ? Build(HttpStatusCode.NotImplemented, $"No fake route for {request.Method} {pathAndQuery}", "text/plain")

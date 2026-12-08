@@ -1,4 +1,9 @@
+@using SmtOrders.Client.Features.Components
 @using SmtOrders.Contracts.Boards
+@using SmtOrders.Contracts.Common
+@using SmtOrders.Contracts.Components
+@using SmtOrders.Contracts.Results
+@inject GetComponentsHandler GetComponents
 
 <BbDialog Open="Board is not null" OpenChanged="OnOpenChangedAsync">
     <BbDialogContent data-testid="board-detail">
@@ -9,13 +14,12 @@
                 <BbDialogDescription>@Board.Length.ToString("0.###") mm by @Board.Width.ToString("0.###") mm</BbDialogDescription>
             </BbDialogHeader>
             <div class="max-h-[60vh] min-w-0 overflow-y-auto wrap-anywhere">
-                <p class="mb-2 text-sm font-medium">Components (@Board.Components.Count)</p>
-                <ul class="list-disc space-y-1 pl-5 text-sm">
-                    @foreach (var component in Board.Components)
-                    {
-                        <li>@component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span></li>
-                    }
-                </ul>
+                <p class="mb-2 text-sm font-medium">Components (@Board.ComponentCount)</p>
+                <PagedList TItem="ComponentResponse" @key="Board.Id" Load="LoadAsync" EmptyText="This board has no components.">
+                    <ChildContent Context="component">
+                        @component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span>
+                    </ChildContent>
+                </PagedList>
             </div>
         }
     </BbDialogContent>
@@ -27,6 +31,9 @@
 
     [Parameter]
     public EventCallback Closed { get; set; }
+
+    private Task<Result<PagedResponse<ComponentResponse>>> LoadAsync(ListRequest list, CancellationToken cancellationToken) =>
+        GetComponents.HandleAsync(list, Board!.Id, cancellationToken);
 
     private Task OnOpenChangedAsync(bool open) => open ? Task.CompletedTask : Closed.InvokeAsync();
 }

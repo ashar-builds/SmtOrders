@@ -15,6 +15,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.Id).ValueGeneratedNever();
         builder.Property(order => order.Description).IsRequired().HasMaxLength(DomainRules.DescriptionMaxLength);
         builder.Property(order => order.OrderDate).IsRequired();
+        builder.HasIndex(order => new { order.OrderDate, order.Id });
+        builder.HasIndex(order => new { order.Description, order.Id });
 
         builder.HasMany(order => order.Boards)
             .WithMany(board => board.Orders)

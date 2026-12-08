@@ -1,0 +1,91 @@
+@typeparam TItem
+@inherits CancellableComponentBase
+@using SmtOrders.Contracts.Common
+@using SmtOrders.Contracts.Results
+
+@if (error is not null)
+{
+    <ProblemAlert Error="error" OnRetry="() => LoadAsync(pageNumber)" />
+}
+else if (current is null)
+{
+    <div class="flex items-center gap-2 text-sm text-muted-foreground" data-testid="loading">
+        <BbSpinner />
+        <span>Loading...</span>
+    </div>
+}
+else if (current.TotalCount == 0)
+{
+    <p class="text-sm text-muted-foreground">@EmptyText</p>
+}
+else
+{
+    <ul class="space-y-2 text-sm">
+        @foreach (var item in current.Items)
+        {
+            <li>@ChildContent(item)</li>
+        }
+    </ul>
+    @if (PageCount > 1)
+    {
+        <div class="mt-2 flex items-center justify-between gap-2 text-sm" data-testid="pager">
+            <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="loading || pageNumber <= 1" OnClick="() => LoadAsync(pageNumber - 1)">Previous</BbButton>
+            <span>Page @pageNumber of @PageCount</span>
+            <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="loading || pageNumber >= PageCount" OnClick="() => LoadAsync(pageNumber + 1)">Next</BbButton>
+        </div>
+    }
+}
+
+@code {
+    private const int PageSize = 10;
+
+    private PagedResponse<TItem>? current;
+    private ResultError? error;
+    private bool loading;
+    private int pageNumber = 1;
+
+    [Parameter, EditorRequired]
+    public Func<ListRequest, CancellationToken, Task<Result<PagedResponse<TItem>>>> Load { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ChildContent { get; set; } = default!;
+
+    [Parameter]
+    public string EmptyText { get; set; } = "Nothing here yet.";
+
+    private int PageCount => current is null ? 1 : (current.TotalCount + PageSize - 1) / PageSize;
+
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+
+    private async Task LoadAsync(int requested)
+    {
+        loading = true;
+
+        try
+        {
+            Logger.ListLoading();
+            var result = await Load(new ListRequest(requested, PageSize), CancellationToken);
+            error = result.Value as ResultError;
+
+            if (error is null)
+            {
+                current = result.Match<PagedResponse<TItem>?>(value => value, _ => null);
+                pageNumber = requested;
+                Logger.ListLoaded(current!.Items.Count);
+            }
+            else
+            {
+                var errorType = error.GetType().Name;
+                Logger.ListFailed(errorType);
+            }
+        }
+        catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+        {
+            Logger.ListCancelled();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

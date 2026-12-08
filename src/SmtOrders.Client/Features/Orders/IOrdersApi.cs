@@ -7,7 +7,8 @@ namespace SmtOrders.Client.Features.Orders;
 public interface IOrdersApi
 {
     [Get("/api/orders")]
-    Task<IApiResponse<IReadOnlyList<OrderResponse>>> GetOrdersAsync(CancellationToken cancellationToken);
+    Task<IApiResponse<PagedResponse<OrderResponse>>> GetOrdersAsync(
+        int page, int pageSize, string? search, string? sortBy, bool? descending, Guid? boardId, CancellationToken cancellationToken);
 
     [Post("/api/orders")]
     Task<IApiResponse<IdResponse>> CreateOrderAsync([Body] CreateOrderRequest request, CancellationToken cancellationToken);

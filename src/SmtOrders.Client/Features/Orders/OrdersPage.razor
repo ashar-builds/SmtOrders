@@ -1,4 +1,5 @@
 @page "/orders"
+@attribute [Authorize]
 @inherits ListPageBase<OrderResponse>
 @using SmtOrders.Contracts.Orders
 
@@ -11,34 +12,42 @@
         <BbButton OnClick="OpenCreate"><LucideIcon Name="plus" Class="h-4 w-4" /> New order</BbButton>
     </div>
 
-    <AsyncListView TItem="OrderResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="ReloadAsync"
-                   EmptyTitle="No orders yet" EmptyDescription="Create an order by selecting existing boards." EmptyIcon="clipboard-list">
-        <BbDataGrid TData="OrderResponse" Items="context" State="Grid" TableContainerClass="rounded-md border" AriaLabel="Orders" ShowSearch="true">
-            <Toolbar>
-                <ColumnPicker Columns='new[] { ("orderDate", "Order date"), ("boards", "Boards") }' State="Grid.Columns" Changed="StateHasChanged" />
-            </Toolbar>
-            <Columns>
-                <BbDataGridPropertyColumn TData="OrderResponse" TProp="string" Property="@(o => o.Description)" Id="description" Title="Description" Sortable="true" Filterable="true" Hideable="false" />
-                <BbDataGridPropertyColumn TData="OrderResponse" TProp="DateTime" Property="@(o => o.OrderDate.LocalDateTime)" Id="orderDate" Title="Order date" Format="g" Sortable="true" />
-                <BbDataGridPropertyColumn TData="OrderResponse" TProp="int" Property="@(o => o.Boards.Count)" Id="boards" Title="Boards" Sortable="true" />
-                <BbDataGridTemplateColumn TData="OrderResponse" Id="actions" Title="Actions" Width="160px" Hideable="false">
-                    <ChildContent Context="order">
-                        <div class="flex gap-1">
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"View {order.Description}")" OnClick="() => OpenDetail(order)">
-                                <LucideIcon Name="eye" Class="h-4 w-4" />
-                            </BbButton>
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {order.Description}")" OnClick="() => OpenEdit(order)">
-                                <LucideIcon Name="pencil" Class="h-4 w-4" />
-                            </BbButton>
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {order.Description}")" OnClick="() => OpenDelete(order)">
-                                <LucideIcon Name="trash-2" Class="h-4 w-4" />
-                            </BbButton>
-                        </div>
-                    </ChildContent>
-                </BbDataGridTemplateColumn>
-            </Columns>
-        </BbDataGrid>
-    </AsyncListView>
+    <EntityFilter Placeholder="Filter by board" Value="boardFilter" ValueChanged="FilterByBoardAsync" Load="LoadBoardChoicesAsync" />
+
+    @if (LoadError is not null)
+    {
+        <ProblemAlert Error="LoadError" OnRetry="ReloadAsync" />
+    }
+
+    <BbDataGrid @ref="Table" TData="OrderResponse" ItemsProvider="ProvideAsync" IsLoading="Loading" State="Grid" ItemKey="item => item.Id"
+                TableContainerClass="rounded-md border" AriaLabel="Orders" ShowSearch="true">
+        <Toolbar>
+            <ColumnPicker Columns='new[] { ("orderDate", "Order date"), ("boardCount", "Boards") }' State="Grid.Columns" Changed="StateHasChanged" />
+        </Toolbar>
+        <Columns>
+            <BbDataGridPropertyColumn TData="OrderResponse" TProp="string" Property="@(o => o.Description)" Id="description" Title="Description" Sortable="true" Hideable="false" />
+            <BbDataGridPropertyColumn TData="OrderResponse" TProp="DateTime" Property="@(o => o.OrderDate.LocalDateTime)" Id="orderDate" Title="Order date" Format="g" Sortable="true" />
+            <BbDataGridPropertyColumn TData="OrderResponse" TProp="int" Property="@(o => o.BoardCount)" Id="boardCount" Title="Boards" Sortable="true" />
+            <BbDataGridTemplateColumn TData="OrderResponse" Id="actions" Title="Actions" Width="160px" Hideable="false">
+                <ChildContent Context="order">
+                    <div class="flex gap-1">
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"View {order.Description}")" OnClick="() => OpenDetail(order)">
+                            <LucideIcon Name="eye" Class="h-4 w-4" />
+                        </BbButton>
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {order.Description}")" OnClick="() => OpenEdit(order)">
+                            <LucideIcon Name="pencil" Class="h-4 w-4" />
+                        </BbButton>
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {order.Description}")" OnClick="() => OpenDelete(order)">
+                            <LucideIcon Name="trash-2" Class="h-4 w-4" />
+                        </BbButton>
+                    </div>
+                </ChildContent>
+            </BbDataGridTemplateColumn>
+        </Columns>
+        <EmptyTemplate>
+            <ListEmpty Matching="@(Search is not null || boardFilter is not null)" Title="No orders yet" Description="Create an order by selecting existing boards." IconName="clipboard-list" />
+        </EmptyTemplate>
+    </BbDataGrid>
 </div>
 
 <OrderDetail Order="viewing" Closed="CloseDetail" />

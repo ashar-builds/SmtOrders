@@ -1,0 +1,135 @@
+@inherits CancellableComponentBase
+@using System.Linq.Expressions
+@using SmtOrders.Contracts.Common
+@using SmtOrders.Contracts.Results
+
+<div @onfocusin="EnsureLoadedAsync" @onpointerdown="EnsureLoadedAsync">
+    <BbFormFieldMultiSelect TValue="Guid" Values="Values" ValuesChanged="OnValuesChangedAsync" ValuesExpression="ValuesExpression"
+                            Options="Options" Label="@Label" Placeholder="@Placeholder" SearchPlaceholder="@SearchPlaceholder"
+                            EmptyMessage="@EmptyMessage" PopoverWidth="w-[420px]" ShowSelectAll="false"
+                            SearchQueryChanged="SearchAsync" OnLoadMore="LoadMoreAsync" IsLoading="loading" />
+</div>
+@if (error is not null)
+{
+    <ProblemAlert Error="error" OnRetry="() => LoadAsync(1)" />
+}
+
+@code {
+    private const int PageSize = 20;
+
+    private readonly Dictionary<Guid, SelectOption<Guid>> chosen = [];
+    private List<SelectOption<Guid>> found = [];
+    private CancellationTokenSource? search;
+    private ResultError? error;
+    private string query = string.Empty;
+    private bool loading;
+    private int page;
+    private int total;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Placeholder { get; set; } = "Select...";
+
+    [Parameter]
+    public string SearchPlaceholder { get; set; } = "Search...";
+
+    [Parameter]
+    public string EmptyMessage { get; set; } = "Nothing found.";
+
+    [Parameter]
+    public IEnumerable<Guid>? Values { get; set; }
+
+    [Parameter]
+    public EventCallback<IEnumerable<Guid>> ValuesChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public Expression<Func<IEnumerable<Guid>?>> ValuesExpression { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Func<ListRequest, CancellationToken, Task<Result<PagedResponse<SelectOption<Guid>>>>> Load { get; set; } = default!;
+
+    private IEnumerable<SelectOption<Guid>> Options =>
+        found.Concat(chosen.Values.Where(option => found.TrueForAll(other => other.Value != option.Value)));
+
+    private Task EnsureLoadedAsync() => page == 0 && !loading ? LoadAsync(1) : Task.CompletedTask;
+
+    private async Task OnValuesChangedAsync(IEnumerable<Guid>? values)
+    {
+        var selected = values?.ToList() ?? [];
+
+        foreach (var option in found.Where(option => selected.Contains(option.Value)))
+        {
+            chosen[option.Value] = option;
+        }
+
+        foreach (var removed in chosen.Keys.Where(id => !selected.Contains(id)).ToList())
+        {
+            chosen.Remove(removed);
+        }
+
+        await ValuesChanged.InvokeAsync(selected);
+    }
+
+    private async Task SearchAsync(string text)
+    {
+        if (search is not null)
+        {
+            await search.CancelAsync();
+            search.Dispose();
+        }
+
+        search = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
+        var token = search.Token;
+        query = text;
+
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), token);
+            await LoadAsync(1, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            Logger.ListCancelled();
+        }
+    }
+
+    private Task LoadMoreAsync() => found.Count < total ? LoadAsync(page + 1) : Task.CompletedTask;
+
+    private Task LoadAsync(int requested) => LoadAsync(requested, CancellationToken);
+
+    private async Task LoadAsync(int requested, CancellationToken cancellationToken)
+    {
+        loading = true;
+
+        try
+        {
+            Logger.ListLoading();
+            var result = await Load(new ListRequest(requested, PageSize, string.IsNullOrWhiteSpace(query) ? null : query), cancellationToken);
+            error = result.Value as ResultError;
+
+            if (error is null)
+            {
+                var items = result.Match(value => value, _ => null!);
+                found = requested == 1 ? items.Items.ToList() : [.. found, .. items.Items];
+                page = requested;
+                total = items.TotalCount;
+                Logger.ListLoaded(found.Count);
+            }
+            else
+            {
+                var errorType = error.GetType().Name;
+                Logger.ListFailed(errorType);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Logger.ListCancelled();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

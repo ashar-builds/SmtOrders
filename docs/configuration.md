@@ -2,14 +2,19 @@
 
 ## Settings
 
-| Setting | Where | Default |
+| Setting | Used by | Value |
 |---|---|---|
-| `Database:ConnectionString` | API | `AsmptAssignment` on `(localdb)\MSSQLLocalDB` |
+| `Database:ConnectionString` | API | required; development uses `AsmptAssignment` on `(localdb)\MSSQLLocalDB` |
+| `Auth0:Domain`, `Auth0:Audience` | API | required, see [Authentication](authentication.md) |
+| `Cors:AllowedOrigins` | API | required outside development |
+| `RateLimiting:PermitsPerMinute` | API | 100 |
 | `Database:MigrateOnStartup` | API | `true`, used in development only |
-| `Cors:AllowedOrigins` | API | `https://localhost:5080` in development, empty otherwise |
-| `Api:BaseAddress` | client, `wwwroot/appsettings.json` | `https://localhost:5070` |
+| `Api:BaseAddress` | client | required |
+| `Auth0:Domain`, `Auth0:ClientId`, `Auth0:Audience` | client | required |
 
-API settings live in `src/SmtOrders.Api/appsettings.json` and can be overridden with environment variables, such as `Database__ConnectionString`. Invalid settings stop the app at startup with a clear message.
+Nothing that production needs has a default in the committed `appsettings.json`: a missing value stops the app at startup with a message naming it. Local values live in the `appsettings.Development.json` files.
+
+Pass secrets as environment variables, such as `Database__ConnectionString`. No password or key is committed to the repository.
 
 ## Database and migrations
 
@@ -55,7 +60,7 @@ Every line written while a request runs carries its request ID in square bracket
 |---|---|
 | Debug (development only) | handler start, saving, health checks, CORS preflights |
 | Information | a request arriving and completing, and what it changed or returned |
-| Warning | rejected requests: invalid input, not found, in use, any other 4xx |
+| Warning | rejected requests: invalid input, not found, in use, refused sign-in, rate limit, blocked origin, any other 4xx |
 | Error | unhandled exceptions and 5xx responses |
 
 Descriptions and other typed values are never logged.

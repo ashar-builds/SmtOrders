@@ -48,6 +48,12 @@ internal static partial class ApiResponseMapper
             return new UnavailableError(Unreachable);
         }
 
+        if ((int)exception.StatusCode is >= 200 and < 300)
+        {
+            var cause = exception.InnerException ?? exception;
+            LogUnreadableResponse(logger ?? NullLogger.Instance, cause, (int)exception.StatusCode);
+        }
+
         var problem = await ReadProblemAsync(exception, logger ?? NullLogger.Instance);
 
         return exception.StatusCode switch
@@ -55,6 +61,9 @@ internal static partial class ApiResponseMapper
             HttpStatusCode.BadRequest => ValidationFailure(problem),
             HttpStatusCode.NotFound => new NotFoundError(problem?.Title ?? "The item was not found."),
             HttpStatusCode.Conflict => new ConflictError(problem?.Title ?? "The request conflicts with the current data.", problem?.Reasons ?? []),
+            HttpStatusCode.Unauthorized => new AccessError("Your session has ended. Sign in again."),
+            HttpStatusCode.Forbidden => new AccessError("Your account does not have access to SMT Orders."),
+            HttpStatusCode.TooManyRequests => new ThrottledError(problem?.Title ?? "Too many requests. Wait a moment and try again."),
             _ => new UnexpectedError("The server could not complete the request. Try again later."),
         };
     }
@@ -86,9 +95,9 @@ internal static partial class ApiResponseMapper
             LogReadingDetails(logger, status);
             return await exception.GetContentAsAsync<ApiProblem>();
         }
-        catch (JsonException)
+        catch (JsonException failure)
         {
-            LogUnreadableDetails(logger, status);
+            LogUnreadableDetails(logger, failure, status);
             return null;
         }
     }
@@ -100,5 +109,8 @@ internal static partial class ApiResponseMapper
     private static partial void LogReadingDetails(ILogger logger, int statusCode);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The details of the {StatusCode} response could not be read")]
-    private static partial void LogUnreadableDetails(ILogger logger, int statusCode);
+    private static partial void LogUnreadableDetails(ILogger logger, Exception exception, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The successful {StatusCode} response could not be read")]
+    private static partial void LogUnreadableResponse(ILogger logger, Exception exception, int statusCode);
 }

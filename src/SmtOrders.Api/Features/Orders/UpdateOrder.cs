@@ -23,7 +23,7 @@ public sealed partial class UpdateOrderHandler(
             return invalid;
         }
 
-        var order = await orders.GetWithBoardsAsync(id, cancellationToken);
+        var order = await orders.FindAsync(id, cancellationToken);
 
         if (order is null)
         {
@@ -31,8 +31,8 @@ public sealed partial class UpdateOrderHandler(
             return OrderErrors.NotFound(id);
         }
 
-        var selected = await boards.GetByIdsAsync(request.BoardIds.ToList(), cancellationToken);
-        var missing = Selection.Missing(request.BoardIds, selected);
+        var added = await boards.GetByIdsAsync(request.AddBoardIds.ToList(), cancellationToken);
+        var missing = Selection.Missing(request.AddBoardIds, added);
 
         if (missing.Count > 0)
         {
@@ -40,16 +40,27 @@ public sealed partial class UpdateOrderHandler(
             return BoardErrors.NotFound(missing);
         }
 
+        var total = await orders.CountBoardsAsync(id, cancellationToken);
+        await orders.LoadBoardsAsync(order, [.. request.AddBoardIds, .. request.RemoveBoardIds], cancellationToken);
+        var loaded = order.Boards.Count;
+        order.ChangeBoards(added, request.RemoveBoardIds);
+
+        if (total - loaded + order.Boards.Count == 0)
+        {
+            var empty = InputGuard.Invalid("An order needs at least one board.");
+            logger.InvalidInput(Operation, empty.Reasons);
+            return empty;
+        }
+
         order.Description = request.Description;
         order.OrderDate = request.OrderDate;
-        order.ReplaceBoards(selected);
         logger.Saving(Operation);
         await orders.SaveChangesAsync(cancellationToken);
 
-        LogOrderUpdated(order.Id, selected.Count);
-        return new IdResponse(order.Id);
+        LogOrderUpdated(id, request.AddBoardIds.Count, request.RemoveBoardIds.Count);
+        return new IdResponse(id);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderId} was updated and now includes {BoardCount} boards")]
-    private partial void LogOrderUpdated(Guid orderId, int boardCount);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderId} was updated ({Added} boards to add, {Removed} to remove)")]
+    private partial void LogOrderUpdated(Guid orderId, int added, int removed);
 }

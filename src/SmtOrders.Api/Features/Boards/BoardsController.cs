@@ -10,18 +10,18 @@ namespace SmtOrders.Api.Features.Boards;
 [Route("api/boards")]
 public sealed class BoardsController : ApiControllerBase
 {
-    /// <summary>Gets all boards with their components, optionally only the boards used by one order.</summary>
-    /// <param name="orderId">When given, only boards used by this order are returned.</param>
+    /// <summary>Gets one page of boards.</summary>
+    /// <param name="query">The page, search, sort order and filters.</param>
     [HttpGet]
     [ValidationProblemResponse]
-    [ProducesResponseType<IReadOnlyList<BoardResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<BoardResponse>>> GetAll(
-        [FromQuery, NotEmptyGuid] Guid? orderId,
+    [ProducesResponseType<PagedResponse<BoardResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResponse<BoardResponse>>> GetAll(
+        [FromQuery] BoardQuery query,
         [FromServices] GetBoardsHandler handler,
         CancellationToken cancellationToken) =>
-        ToOk(await handler.HandleAsync(orderId, cancellationToken));
+        ToOk(await handler.HandleAsync(query, cancellationToken));
 
-    /// <summary>Gets a board with its components.</summary>
+    /// <summary>Gets a board.</summary>
     /// <param name="id">The identifier of the board.</param>
     [HttpGet("{id:guid}")]
     [ValidationProblemResponse]
@@ -45,7 +45,7 @@ public sealed class BoardsController : ApiControllerBase
         CancellationToken cancellationToken) =>
         ToCreated(await handler.HandleAsync(request, cancellationToken), nameof(GetById), created => new { id = created.Id });
 
-    /// <summary>Updates a board and replaces the components it uses.</summary>
+    /// <summary>Updates a board, adding and removing components.</summary>
     /// <param name="id">The identifier of the board.</param>
     /// <param name="request">The new data of the board.</param>
     [HttpPut("{id:guid}")]

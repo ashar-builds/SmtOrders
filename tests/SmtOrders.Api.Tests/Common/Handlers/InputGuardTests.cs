@@ -22,23 +22,6 @@ public sealed class InputGuardTests
     }
 
     [TestMethod]
-    public void OptionalId_Null_ReturnsNothing() =>
-        Assert.IsNull(InputGuard.OptionalId(null, "orderId"));
-
-    [TestMethod]
-    public void OptionalId_RealId_ReturnsNothing() =>
-        Assert.IsNull(InputGuard.OptionalId(Guid.CreateVersion7(), "orderId"));
-
-    [TestMethod]
-    public void OptionalId_EmptyId_ReturnsValidationError()
-    {
-        var error = InputGuard.OptionalId(Guid.Empty, "orderId");
-
-        Assert.IsNotNull(error);
-        Assert.Contains("orderId", Assert.ContainsSingle(error.Reasons));
-    }
-
-    [TestMethod]
     public void Request_Null_ReturnsValidationErrorSayingItIsRequired()
     {
         var error = InputGuard.Request(null);

@@ -1,15 +1,20 @@
 using SmtOrders.Api.Common.Persistence;
 using SmtOrders.Api.Domain;
+using SmtOrders.Contracts.Boards;
+using SmtOrders.Contracts.Common;
 
 namespace SmtOrders.Api.Features.Boards;
 
 public interface IBoardRepository : IRepository<Board>
 {
-    Task<Board?> GetWithComponentsAsync(Guid id, CancellationToken cancellationToken);
+    Task<PagedResponse<BoardResponse>> GetPageAsync(BoardQuery query, CancellationToken cancellationToken);
 
-    Task<Board?> GetWithOrdersAsync(Guid id, CancellationToken cancellationToken);
+    Task<BoardResponse?> GetSummaryAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<Board?> GetDetailsAsync(Guid id, CancellationToken cancellationToken);
+    Task<bool> IsUsedByAnOrderAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Board>> GetAllDetailsAsync(Guid? orderId, CancellationToken cancellationToken);
+    Task<int> CountComponentsAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Loads into the board only those of its components that have one of the ids.</summary>
+    Task LoadComponentsAsync(Board board, IReadOnlyCollection<Guid> componentIds, CancellationToken cancellationToken);
 }

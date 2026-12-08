@@ -13,5 +13,6 @@ internal sealed class ComponentConfiguration : IEntityTypeConfiguration<Componen
         builder.Property(component => component.Id).ValueGeneratedNever();
         builder.Property(component => component.Description).IsRequired().HasMaxLength(DomainRules.DescriptionMaxLength);
         builder.Property(component => component.Quantity).IsRequired();
+        builder.HasIndex(component => new { component.Description, component.Id });
     }
 }

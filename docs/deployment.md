@@ -13,8 +13,9 @@ To block merging a failing pull request, make `Build and test` a required status
 
 The host runs Windows IIS and supports .NET only up to 10, so the API is published self-contained and Docker is not used.
 
-- **API job:** applies migrations to the hosted database, publishes `win-x86`, writes the production settings and uploads with Web Deploy. A failed migration stops the job before anything is uploaded.
-- **Client job:** runs after the API job, so a new client never meets an older API. It writes the API address into the client settings, publishes and uploads. Files no longer in the build are deleted from the site.
+1. **Check settings:** every secret and variable below must be present, and the URLs must be `https`. Nothing else runs if one is wrong.
+2. **API job:** applies migrations, publishes `win-x86`, writes the settings into `web.config` as environment variables, uploads, then waits for `/health/ready`.
+3. **Client job:** runs after the API job. It writes the client settings, publishes and uploads. Files no longer in the build are deleted from the site.
 
 ### One-time setup
 
@@ -29,8 +30,9 @@ The host runs Windows IIS and supports .NET only up to 10, so the API is publish
    | `API_WEBSITE_NAME`, `API_SERVER_COMPUTER_NAME`, `API_SERVER_USERNAME`, `API_SERVER_PASSWORD` | Web Deploy values of the API site |
    | `WEB_WEBSITE_NAME`, `WEB_SERVER_COMPUTER_NAME`, `WEB_SERVER_USERNAME`, `WEB_SERVER_PASSWORD` | Web Deploy values of the client site |
 
-5. Add these repository **variables**, without a trailing slash: `API_URL` and `CLIENT_URL`, the public addresses of the two sites.
-6. Push to `main` or `master`.
+5. Add these repository **variables**: `API_URL` and `CLIENT_URL` (public addresses of the two sites, without a trailing slash), `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_AUDIENCE`.
+6. Add the client's address to the Auth0 application, see [Authentication](authentication.md).
+7. Push to `main` or `master`.
 
 ### If something fails
 

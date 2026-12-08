@@ -18,7 +18,7 @@ public sealed class ClientJsonContextTests
 
     private static readonly ComponentResponse Component = new(Id, "Resistor", 5);
 
-    private static readonly BoardResponse Board = new(Id, "Main", 120.5m, 80m, [Component]);
+    private static readonly BoardResponse Board = new(Id, "Main", 120.5m, 80m, 1);
 
     public static IEnumerable<object[]> Samples =>
     [
@@ -28,11 +28,11 @@ public sealed class ClientJsonContextTests
         [new UpdateComponentRequest { Description = "Resistor", Quantity = 5 }],
         [Component],
         [new CreateBoardRequest { Description = "Main", Length = 120.5m, Width = 80m, ComponentIds = [Id] }],
-        [new UpdateBoardRequest { Description = "Main", Length = 120.5m, Width = 80m, ComponentIds = [Id] }],
+        [new UpdateBoardRequest { Description = "Main", Length = 120.5m, Width = 80m, AddComponentIds = [Id] }],
         [Board],
         [new CreateOrderRequest { Description = "Batch", OrderDate = Date, BoardIds = [Id] }],
-        [new UpdateOrderRequest { Description = "Batch", OrderDate = Date, BoardIds = [Id] }],
-        [new OrderResponse(Id, "Batch", Date, [Board])],
+        [new UpdateOrderRequest { Description = "Batch", OrderDate = Date, AddBoardIds = [Id] }],
+        [new OrderResponse(Id, "Batch", Date, 1)],
     ];
 
     [TestMethod]
@@ -62,9 +62,9 @@ public sealed class ClientJsonContextTests
     {
         var options = ApiClientServiceCollectionExtensions.CreateJsonOptions();
 
-        Assert.AreEqual("[]", JsonSerializer.Serialize<IReadOnlyList<ComponentResponse>>([], options));
-        Assert.AreEqual("[]", JsonSerializer.Serialize<IReadOnlyList<BoardResponse>>([], options));
-        Assert.AreEqual("[]", JsonSerializer.Serialize<IReadOnlyList<OrderResponse>>([], options));
+        Assert.AreEqual("{\"items\":[],\"totalCount\":0,\"page\":1,\"pageSize\":5}", JsonSerializer.Serialize(new PagedResponse<ComponentResponse>([], 0, 1, 5), options));
+        Assert.AreEqual("{\"items\":[],\"totalCount\":0,\"page\":1,\"pageSize\":5}", JsonSerializer.Serialize(new PagedResponse<BoardResponse>([], 0, 1, 5), options));
+        Assert.AreEqual("{\"items\":[],\"totalCount\":0,\"page\":1,\"pageSize\":5}", JsonSerializer.Serialize(new PagedResponse<OrderResponse>([], 0, 1, 5), options));
     }
 
     [TestMethod]

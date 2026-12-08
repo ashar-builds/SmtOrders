@@ -4,8 +4,8 @@ using SmtOrders.Contracts.Validation;
 
 namespace SmtOrders.Contracts.Boards;
 
-/// <summary>Payload for updating a board. The component selection is replaced as a whole.</summary>
-public sealed record UpdateBoardRequest
+/// <summary>Payload for updating a board. Components are added and removed; those not mentioned stay as they are.</summary>
+public sealed record UpdateBoardRequest : IValidatableObject
 {
     /// <summary>The new description of the board.</summary>
     [Required, MaxLength(DomainRules.DescriptionMaxLength)]
@@ -19,7 +19,19 @@ public sealed record UpdateBoardRequest
     [Dimension]
     public required decimal Width { get; init; }
 
-    /// <summary>The identifiers of the components the board uses from now on. Components left out are released.</summary>
-    [DistinctNonEmpty]
-    public required IReadOnlyList<Guid> ComponentIds { get; init; }
+    /// <summary>The identifiers of existing components to add to the board.</summary>
+    [DistinctIds]
+    public IReadOnlyList<Guid> AddComponentIds { get; init; } = [];
+
+    /// <summary>The identifiers of components to remove from the board. A board keeps at least one component.</summary>
+    [DistinctIds]
+    public IReadOnlyList<Guid> RemoveComponentIds { get; init; } = [];
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (AddComponentIds.Intersect(RemoveComponentIds).Any())
+        {
+            yield return new ValidationResult("A component cannot be both added and removed.", [nameof(AddComponentIds)]);
+        }
+    }
 }

@@ -15,4 +15,13 @@ public static class DomainRules
     public const int MinimumQuantity = 1;
 
     public const int MaximumQuantity = 100_000;
+
+    public const int DefaultPageSize = 20;
+
+    public const int MaximumPageSize = 100;
+
+    public const int MaximumPage = 1_000_000;
+
+    /// <summary>The most boards or components that one request can select, add or remove.</summary>
+    public const int MaximumSelectionChange = 100;
 }

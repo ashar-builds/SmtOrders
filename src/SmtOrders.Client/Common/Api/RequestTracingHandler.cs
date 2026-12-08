@@ -34,8 +34,7 @@ internal sealed partial class RequestTracingHandler(ILogger<RequestTracingHandle
         }
         catch (Exception exception)
         {
-            var errorType = exception.GetType().Name;
-            LogUnreachable(method, path, errorType, requestId);
+            LogUnreachable(exception, method, path, requestId);
             throw;
         }
     }
@@ -49,6 +48,6 @@ internal sealed partial class RequestTracingHandler(ILogger<RequestTracingHandle
     [LoggerMessage(Level = LogLevel.Information, Message = "{Method} {Path} was cancelled or timed out [{RequestId}]")]
     private partial void LogCancelled(string method, string path, string requestId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "{Method} {Path} could not reach the server: {ErrorType} [{RequestId}]")]
-    private partial void LogUnreachable(string method, string path, string errorType, string requestId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Method} {Path} could not reach the server [{RequestId}]")]
+    private partial void LogUnreachable(Exception exception, string method, string path, string requestId);
 }

@@ -1,5 +1,6 @@
 @using SmtOrders.Contracts.Components
 @page "/components"
+@attribute [Authorize]
 @inherits ListPageBase<ComponentResponse>
 
 <div class="space-y-6">
@@ -11,30 +12,36 @@
         <BbButton OnClick="OpenCreate"><LucideIcon Name="plus" Class="h-4 w-4" /> New component</BbButton>
     </div>
 
-    <AsyncListView TItem="ComponentResponse" Items="Items" Loading="Loading" Error="LoadError" OnRetry="ReloadAsync"
-                   EmptyTitle="No components yet" EmptyDescription="Create a component, then select it when you create a board." EmptyIcon="microchip">
-        <BbDataGrid TData="ComponentResponse" Items="context" State="Grid" TableContainerClass="rounded-md border" AriaLabel="Components" ShowSearch="true">
-            <Toolbar>
-                <ColumnPicker Columns='new[] { ("quantity", "Quantity") }' State="Grid.Columns" Changed="StateHasChanged" />
-            </Toolbar>
-            <Columns>
-                <BbDataGridPropertyColumn TData="ComponentResponse" TProp="string" Property="@(c => c.Description)" Id="description" Title="Description" Sortable="true" Filterable="true" Hideable="false" />
-                <BbDataGridPropertyColumn TData="ComponentResponse" TProp="int" Property="@(c => c.Quantity)" Id="quantity" Title="Quantity" Sortable="true" />
-                <BbDataGridTemplateColumn TData="ComponentResponse" Id="actions" Title="Actions" Width="120px" Hideable="false">
-                    <ChildContent Context="component">
-                        <div class="flex gap-1">
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {component.Description}")" OnClick="() => OpenEdit(component)">
-                                <LucideIcon Name="pencil" Class="h-4 w-4" />
-                            </BbButton>
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {component.Description}")" OnClick="() => OpenDelete(component)">
-                                <LucideIcon Name="trash-2" Class="h-4 w-4" />
-                            </BbButton>
-                        </div>
-                    </ChildContent>
-                </BbDataGridTemplateColumn>
-            </Columns>
-        </BbDataGrid>
-    </AsyncListView>
+    @if (LoadError is not null)
+    {
+        <ProblemAlert Error="LoadError" OnRetry="ReloadAsync" />
+    }
+
+    <BbDataGrid @ref="Table" TData="ComponentResponse" ItemsProvider="ProvideAsync" IsLoading="Loading" State="Grid" ItemKey="item => item.Id"
+                TableContainerClass="rounded-md border" AriaLabel="Components" ShowSearch="true">
+        <Toolbar>
+            <ColumnPicker Columns='new[] { ("quantity", "Quantity") }' State="Grid.Columns" Changed="StateHasChanged" />
+        </Toolbar>
+        <Columns>
+            <BbDataGridPropertyColumn TData="ComponentResponse" TProp="string" Property="@(c => c.Description)" Id="description" Title="Description" Sortable="true" Hideable="false" />
+            <BbDataGridPropertyColumn TData="ComponentResponse" TProp="int" Property="@(c => c.Quantity)" Id="quantity" Title="Quantity" Sortable="true" />
+            <BbDataGridTemplateColumn TData="ComponentResponse" Id="actions" Title="Actions" Width="120px" Hideable="false">
+                <ChildContent Context="component">
+                    <div class="flex gap-1">
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Edit {component.Description}")" OnClick="() => OpenEdit(component)">
+                            <LucideIcon Name="pencil" Class="h-4 w-4" />
+                        </BbButton>
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="@($"Delete {component.Description}")" OnClick="() => OpenDelete(component)">
+                            <LucideIcon Name="trash-2" Class="h-4 w-4" />
+                        </BbButton>
+                    </div>
+                </ChildContent>
+            </BbDataGridTemplateColumn>
+        </Columns>
+        <EmptyTemplate>
+            <ListEmpty Matching="@(Search is not null)" Title="No components yet" Description="Create a component, then select it when you create a board." IconName="microchip" />
+        </EmptyTemplate>
+    </BbDataGrid>
 </div>
 
 <ComponentFormDialog @bind-Open="formOpen" Item="editing" Saved="ReloadAsync" />

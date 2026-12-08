@@ -17,7 +17,7 @@ public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILog
             return invalid;
         }
 
-        var board = await repository.GetWithOrdersAsync(id, cancellationToken);
+        var board = await repository.FindAsync(id, cancellationToken);
 
         if (board is null)
         {
@@ -25,10 +25,10 @@ public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILog
             return BoardErrors.NotFound(id);
         }
 
-        if (board.Orders.Count > 0)
+        if (await repository.IsUsedByAnOrderAsync(id, cancellationToken))
         {
-            LogDeleteBlocked(id, board.Orders.Count);
-            return BoardErrors.InUse(board);
+            LogDeleteBlocked(id);
+            return BoardErrors.InUse();
         }
 
         repository.Remove(board);
@@ -42,6 +42,6 @@ public sealed partial class DeleteBoardHandler(IBoardRepository repository, ILog
     [LoggerMessage(Level = LogLevel.Information, Message = "Board {BoardId} was deleted")]
     private partial void LogBoardDeleted(Guid boardId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Board {BoardId} was not deleted because it is used by {OrderCount} orders")]
-    private partial void LogDeleteBlocked(Guid boardId, int orderCount);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Board {BoardId} was not deleted because it is used by orders")]
+    private partial void LogDeleteBlocked(Guid boardId);
 }

@@ -72,7 +72,7 @@ public sealed class ApiProblemTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task Conflict_FromTheRealApi_ReadsAsAnApiProblemWithReasons()
+    public async Task Conflict_FromTheRealApi_ReadsAsAnApiProblemWithoutReasons()
     {
         using var client = factory.CreateClient();
         var componentId = await client.CreateComponentAsync(CancellationToken);
@@ -83,6 +83,7 @@ public sealed class ApiProblemTests(TestContext testContext) : IDisposable
 
         Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
         Assert.AreEqual(409, problem!.Status);
-        Assert.HasCount(1, problem.Reasons!);
+        Assert.IsNull(problem.Reasons);
+        Assert.IsNotNull(problem.Title);
     }
 }

@@ -14,5 +14,5 @@ public sealed class Board : IEntity
 
     public ICollection<Component> Components { get; } = [];
 
-    public void ReplaceComponents(IEnumerable<Component> components) => Components.ReplaceWith(components);
+    public void ChangeComponents(IEnumerable<Component> add, IReadOnlyCollection<Guid> removeIds) => Components.Change(add, removeIds);
 }

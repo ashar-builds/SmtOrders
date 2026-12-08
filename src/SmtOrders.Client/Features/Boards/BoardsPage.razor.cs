@@ -1,3 +1,7 @@
+using SmtOrders.Client.Common.Api;
+using SmtOrders.Contracts.Common;
+using BlazorBlueprint.Primitives;
+using SmtOrders.Client.Features.Components;
 using Microsoft.AspNetCore.Components;
 using SmtOrders.Contracts.Boards;
 using SmtOrders.Contracts.Results;
@@ -6,6 +10,7 @@ namespace SmtOrders.Client.Features.Boards;
 
 public partial class BoardsPage
 {
+    private Guid? componentFilter;
     private bool formOpen;
     private bool deleteOpen;
     private BoardResponse? editing;
@@ -18,10 +23,23 @@ public partial class BoardsPage
     [Inject]
     private DeleteBoardHandler DeleteBoard { get; set; } = default!;
 
+    [Inject]
+    private GetComponentsHandler GetComponents { get; set; } = default!;
+
     private string DeleteTitle => $"Delete {deleting?.Description}?";
 
-    protected override Task<Result<IReadOnlyList<BoardResponse>>> LoadAsync(CancellationToken cancellationToken) =>
-        GetBoards.HandleAsync(cancellationToken);
+    protected override Task<Result<PagedResponse<BoardResponse>>> LoadAsync(ListRequest list, CancellationToken cancellationToken) =>
+        GetBoards.HandleAsync(list, null, componentFilter, cancellationToken);
+
+    private async Task<Result<PagedResponse<SelectOption<Guid>>>> LoadComponentChoicesAsync(ListRequest list, CancellationToken cancellationToken) =>
+        (await GetComponents.HandleAsync(list, null, cancellationToken)).ToOptions(component => component.Id, component => component.Description);
+
+    private Task FilterByComponentAsync(Guid? componentId)
+    {
+        componentFilter = componentId;
+        Grid.Pagination.GoToPage(1);
+        return ReloadAsync();
+    }
 
     private void OpenDetail(BoardResponse board) => viewing = board;
 

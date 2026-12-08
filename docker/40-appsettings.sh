@@ -11,10 +11,23 @@ case "${API_BASE_ADDRESS:-}" in
     ;;
 esac
 
+for name in AUTH0_DOMAIN AUTH0_CLIENT_ID AUTH0_AUDIENCE; do
+  eval "value=\${$name:-}"
+  if [ -z "$value" ]; then
+    echo "$name must be set; the client cannot sign users in without it" >&2
+    exit 1
+  fi
+done
+
 cat > "$root/appsettings.json" <<JSON
 {
   "Api": {
     "BaseAddress": "$API_BASE_ADDRESS"
+  },
+  "Auth0": {
+    "Domain": "$AUTH0_DOMAIN",
+    "ClientId": "$AUTH0_CLIENT_ID",
+    "Audience": "$AUTH0_AUDIENCE"
   }
 }
 JSON

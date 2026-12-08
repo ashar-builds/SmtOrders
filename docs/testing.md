@@ -16,7 +16,7 @@ There are about 600 tests across the two projects. They need no SQL Server, Dock
 | Repositories | EF Core on in-memory SQLite with foreign keys enforced |
 | Validation | every rule at and beyond its limits, in both layers |
 | Infrastructure | result mapping, exception handling, options, health checks, migrations |
-| HTTP | the real pipeline: routing, JSON, error responses, CORS, OpenAPI |
+| HTTP | the real pipeline: routing, JSON, paging, sign-in, rate limit, error responses, CORS, OpenAPI |
 
 SQLite stands in for SQL Server because it also enforces foreign keys.
 

@@ -60,4 +60,4 @@ WORKDIR /app
 COPY --from=bundle /out/efbundle ./efbundle
 RUN chmod 0755 /app/efbundle
 USER app
-ENTRYPOINT ["/bin/sh", "-c", "exec /app/efbundle --connection \"$Database__ConnectionString\""]
+ENTRYPOINT ["/bin/sh", "-c", ": \"${Database__ConnectionString:?Database__ConnectionString must be set}\"; exec /app/efbundle --connection \"$Database__ConnectionString\""]

@@ -41,11 +41,11 @@ public sealed class ComponentsPageTests : ClientComponentTests
     [TestMethod]
     public void Render_WhileLoading_ShowsTheLoadingState()
     {
-        var gate = Server.Hold(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "[]");
+        var gate = Server.Hold(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List());
 
         var cut = Render<ComponentsPage>();
 
-        Assert.IsNotNull(cut.Find("[data-testid=loading]"));
+        cut.WaitForAssertion(() => StringAssert.Contains(cut.Markup, "Loading"));
         gate.SetResult();
         cut.WaitForAssertion(() => Assert.IsNotNull(cut.Find("[data-testid=empty]")));
     }
@@ -53,7 +53,7 @@ public sealed class ComponentsPageTests : ClientComponentTests
     [TestMethod]
     public void Render_WithNoComponents_ShowsTheEmptyState()
     {
-        Server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "[]");
+        Server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List());
 
         var cut = Render<ComponentsPage>();
 
@@ -87,7 +87,7 @@ public sealed class ComponentsPageTests : ClientComponentTests
     [TestMethod]
     public async Task Dispose_WhileLoading_CancelsTheRequestWithoutError()
     {
-        var gate = Server.Hold(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "[]");
+        var gate = Server.Hold(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List());
         var cut = Render<ComponentsPage>();
 
         await DisposeComponentsAsync();

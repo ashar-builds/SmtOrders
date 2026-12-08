@@ -14,7 +14,7 @@ public abstract class HandlerTestBase(TestContext testContext) : IDisposable
     protected CancellationToken CancellationToken => testContext.CancellationToken;
 
     protected IReadOnlyList<FakeLogRecord> Warnings =>
-        Provider.GetFakeLogCollector().GetSnapshot().Where(record => record.Level == LogLevel.Warning).ToList();
+        Provider.GetFakeLogCollector().GetSnapshot().Where(record => record.Level >= LogLevel.Warning && !record.Category!.EndsWith("RequestTracingHandler", StringComparison.Ordinal)).ToList();
 
     private ServiceProvider Provider => provider ??= new ServiceCollection().AddClientUnderTest(Server).BuildServiceProvider();
 

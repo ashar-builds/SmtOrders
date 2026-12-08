@@ -1,6 +1,6 @@
 # SMT Order Management
 
-A web application for managing orders in an SMT (Surface-Mount Technology) manufacturing environment, with full create, read, update and delete for **orders**, **boards** and **components**.
+A web application for managing orders in an SMT (Surface-Mount Technology) manufacturing environment, with full create, read, update and delete for **orders**, **boards** and **components**. Users sign in with Auth0.
 
 Parts are reusable and built bottom-up: create components, select them to form a board, then select boards to form an order. A component or board that is in use cannot be deleted.
 
@@ -19,11 +19,12 @@ Parts are reusable and built bottom-up: create components, select them to form a
 - ASP.NET Core, EF Core, SQL Server, Serilog
 - Blazor WebAssembly, Blazor Blueprint, Tailwind CSS, Refit
 - MSTest, NSubstitute, bUnit
+- Auth0 for sign-in
 - Docker and GitHub Actions
 
 ## Getting started
 
-You need the .NET 11 SDK and SQL Server LocalDB. Trust the development certificate once:
+You need the .NET 11 SDK, SQL Server LocalDB and a free Auth0 account. Set Auth0 up once, as described in [Authentication](docs/authentication.md). Then trust the development certificate:
 
 ```powershell
 dotnet dev-certs https --trust
@@ -49,11 +50,11 @@ The database is created and migrated automatically in development. The first cli
 ### Or run everything in Docker
 
 ```powershell
-Copy-Item .env.example .env
+./docker/New-Env.ps1
 docker compose up -d --build
 ```
 
-Set a strong `MSSQL_SA_PASSWORD` in `.env` before the second command, then open `http://localhost:3080`.
+`New-Env.ps1` creates `.env` with random database passwords. Fill in the `AUTH0_` values, then open `http://localhost:3080`.
 
 ## Testing
 
@@ -68,7 +69,8 @@ The tests need no SQL Server, Docker or browser.
 | Document | What you will find |
 |---|---|
 | [Architecture](docs/architecture.md) | Project layout, domain model, request flow, patterns |
-| [API](docs/api.md) | Endpoints, business rules, validation, errors |
+| [API](docs/api.md) | Endpoints, paging, business rules, validation, errors |
+| [Authentication](docs/authentication.md) | Auth0 setup, who gets access, how tokens are checked |
 | [Web client](docs/client.md) | UI behaviour, client structure, browser logging |
 | [Configuration](docs/configuration.md) | Settings, database, migrations, logging, CORS |
 | [Docker](docs/docker.md) | Services, settings, commands, running containers in the cloud |

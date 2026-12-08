@@ -95,6 +95,22 @@ public sealed class RequestTracingApiTests(TestContext testContext) : IDisposabl
         Assert.IsFalse(events.Any(entry => entry.RenderMessage(System.Globalization.CultureInfo.InvariantCulture).Contains("private-value", StringComparison.Ordinal)));
     }
 
+    [TestMethod]
+    [DataRow("http://evil.example.com", true)]
+    [DataRow("https://localhost:5080", false)]
+    public async Task Request_FromAnOriginThatIsNotAllowed_IsLogged(string origin, bool expected)
+    {
+        await using var logged = Logged();
+        using var client = logged.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/components");
+        request.Headers.Add("Origin", origin);
+
+        using var response = await client.SendAsync(request, CancellationToken);
+
+        var warnings = EventsFor(RequestIdOf(response)).Where(entry => Source(entry).EndsWith("CorsRejectionLogging", StringComparison.Ordinal));
+        Assert.AreEqual(expected, warnings.Any());
+    }
+
     private sealed class CollectingSink : ILogEventSink
     {
         private readonly List<LogEvent> events = [];

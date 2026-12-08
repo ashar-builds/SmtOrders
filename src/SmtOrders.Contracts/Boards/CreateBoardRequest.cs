@@ -20,6 +20,6 @@ public sealed record CreateBoardRequest
     public required decimal Width { get; init; }
 
     /// <summary>The identifiers of the existing components the board uses. At least one, without duplicates.</summary>
-    [DistinctNonEmpty]
+    [DistinctNonEmpty, MaxLength(DomainRules.MaximumSelectionChange)]
     public required IReadOnlyList<Guid> ComponentIds { get; init; }
 }

@@ -15,7 +15,7 @@ public sealed class OrderRequestValidationTests
         new() { Description = description, OrderDate = Date, BoardIds = boardIds ?? OneBoard };
 
     private static UpdateOrderRequest Update(string description = "Batch", IReadOnlyList<Guid>? boardIds = null) =>
-        new() { Description = description, OrderDate = Date, BoardIds = boardIds ?? OneBoard };
+        new() { Description = description, OrderDate = Date, AddBoardIds = boardIds ?? [] };
 
     [TestMethod]
     public void CreateOrderRequest_Valid_HasNoErrors() =>
@@ -74,10 +74,25 @@ public sealed class OrderRequestValidationTests
             ValidationAssert.InvalidMembers(Update(new string('a', DomainRules.DescriptionMaxLength + 1))).ToArray());
 
     [TestMethod]
-    public void UpdateOrderRequest_NoBoards_IsInvalid() =>
-        CollectionAssert.AreEqual(
-            new[] { nameof(UpdateOrderRequest.BoardIds) },
-            ValidationAssert.InvalidMembers(Update(boardIds: [])).ToArray());
+    public void UpdateOrderRequest_WithoutChangesToTheBoards_IsValid() =>
+        Assert.IsEmpty(ValidationAssert.InvalidMembers(Update(boardIds: [])));
+
+    [TestMethod]
+    public void UpdateOrderRequest_AddingAndRemovingTheSameBoard_IsInvalid()
+    {
+        var id = Guid.CreateVersion7();
+        var request = Update(boardIds: [id]) with { RemoveBoardIds = [id] };
+
+        CollectionAssert.AreEqual(new[] { nameof(UpdateOrderRequest.AddBoardIds) }, ValidationAssert.InvalidMembers(request).ToArray());
+    }
+
+    [TestMethod]
+    public void UpdateOrderRequest_MoreThanAHundredIds_IsInvalid()
+    {
+        var request = Update() with { RemoveBoardIds = Enumerable.Range(0, 101).Select(_ => Guid.CreateVersion7()).ToList() };
+
+        CollectionAssert.AreEqual(new[] { nameof(UpdateOrderRequest.RemoveBoardIds) }, ValidationAssert.InvalidMembers(request).ToArray());
+    }
 
     [TestMethod]
     public void UpdateOrderRequest_DuplicateBoards_IsInvalid()
@@ -85,7 +100,7 @@ public sealed class OrderRequestValidationTests
         var id = Guid.CreateVersion7();
 
         CollectionAssert.AreEqual(
-            new[] { nameof(UpdateOrderRequest.BoardIds) },
+            new[] { nameof(UpdateOrderRequest.AddBoardIds) },
             ValidationAssert.InvalidMembers(Update(boardIds: [id, id])).ToArray());
     }
 }

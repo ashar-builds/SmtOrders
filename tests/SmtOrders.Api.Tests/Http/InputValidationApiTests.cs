@@ -64,7 +64,7 @@ public sealed class InputValidationApiTests(TestContext testContext) : IDisposab
 
         using var response = await client.GetAsync($"/api/boards?orderId={EmptyId}", CancellationToken);
 
-        await AssertEmptyIdRejectedAsync(response, "orderId");
+        await AssertEmptyIdRejectedAsync(response, "OrderId");
     }
 
     [TestMethod]
@@ -74,7 +74,7 @@ public sealed class InputValidationApiTests(TestContext testContext) : IDisposab
 
         using var response = await client.GetAsync($"/api/components?boardId={EmptyId}", CancellationToken);
 
-        await AssertEmptyIdRejectedAsync(response, "boardId");
+        await AssertEmptyIdRejectedAsync(response, "BoardId");
     }
 
     [TestMethod]

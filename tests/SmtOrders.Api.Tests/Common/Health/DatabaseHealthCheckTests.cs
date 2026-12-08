@@ -33,5 +33,6 @@ public sealed class DatabaseHealthCheckTests(TestContext testContext)
 
         Assert.AreEqual(HealthStatus.Unhealthy, result.Status);
         Assert.DoesNotContain(missing, result.Description!);
+        Assert.IsNotNull(result.Exception);
     }
 }

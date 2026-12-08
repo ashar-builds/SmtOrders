@@ -17,7 +17,7 @@ public sealed partial class DeleteComponentHandler(IComponentRepository reposito
             return invalid;
         }
 
-        var component = await repository.GetWithBoardsAsync(id, cancellationToken);
+        var component = await repository.FindAsync(id, cancellationToken);
 
         if (component is null)
         {
@@ -25,10 +25,10 @@ public sealed partial class DeleteComponentHandler(IComponentRepository reposito
             return ComponentErrors.NotFound(id);
         }
 
-        if (component.Boards.Count > 0)
+        if (await repository.IsUsedByABoardAsync(id, cancellationToken))
         {
-            LogDeleteBlocked(id, component.Boards.Count);
-            return ComponentErrors.InUse(component);
+            LogDeleteBlocked(id);
+            return ComponentErrors.InUse();
         }
 
         repository.Remove(component);
@@ -42,6 +42,6 @@ public sealed partial class DeleteComponentHandler(IComponentRepository reposito
     [LoggerMessage(Level = LogLevel.Information, Message = "Component {ComponentId} was deleted")]
     private partial void LogComponentDeleted(Guid componentId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Component {ComponentId} was not deleted because it is used by {BoardCount} boards")]
-    private partial void LogDeleteBlocked(Guid componentId, int boardCount);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Component {ComponentId} was not deleted because it is used by boards")]
+    private partial void LogDeleteBlocked(Guid componentId);
 }

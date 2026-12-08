@@ -1,0 +1,89 @@
+@inherits CancellableComponentBase
+@using SmtOrders.Contracts.Common
+@using SmtOrders.Contracts.Results
+
+<div class="flex items-center gap-2" @onfocusin="EnsureLoadedAsync" @onpointerdown="EnsureLoadedAsync">
+    <BbCombobox TValue="Guid" Value="Value ?? Guid.Empty" ValueChanged="OnValueChangedAsync" Options="Options"
+                Placeholder="@Placeholder" SearchPlaceholder="Search..." EmptyMessage="Nothing found." AriaLabel="@Placeholder"
+                SearchQuery="@query" SearchQueryChanged="SearchAsync" OnLoadMore="LoadMoreAsync" IsLoading="loading" PopoverWidth="w-[320px]" />
+    @if (Value is not null)
+    {
+        <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ClearAsync">Clear</BbButton>
+    }
+</div>
+
+@code {
+    private const int PageSize = 20;
+
+    private List<SelectOption<Guid>> found = [];
+    private SelectOption<Guid>? chosen;
+    private string query = string.Empty;
+    private bool loading;
+    private int page;
+    private int total;
+
+    [Parameter, EditorRequired]
+    public string Placeholder { get; set; } = string.Empty;
+
+    [Parameter]
+    public Guid? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public Func<ListRequest, CancellationToken, Task<Result<PagedResponse<SelectOption<Guid>>>>> Load { get; set; } = default!;
+
+    private IEnumerable<SelectOption<Guid>> Options =>
+        chosen is not null && found.TrueForAll(option => option.Value != chosen.Value) ? [chosen, .. found] : found;
+
+    private Task EnsureLoadedAsync() => page == 0 && !loading ? LoadAsync(1) : Task.CompletedTask;
+
+    private Task OnValueChangedAsync(Guid value)
+    {
+        chosen = found.Find(option => option.Value == value);
+        return ValueChanged.InvokeAsync(value == Guid.Empty ? null : value);
+    }
+
+    private Task ClearAsync() => OnValueChangedAsync(Guid.Empty);
+
+    private Task SearchAsync(string text)
+    {
+        query = text;
+        return LoadAsync(1);
+    }
+
+    private Task LoadMoreAsync() => found.Count < total ? LoadAsync(page + 1) : Task.CompletedTask;
+
+    private async Task LoadAsync(int requested)
+    {
+        loading = true;
+
+        try
+        {
+            Logger.ListLoading();
+            var result = await Load(new ListRequest(requested, PageSize, string.IsNullOrWhiteSpace(query) ? null : query), CancellationToken);
+
+            if (result.Value is ResultError error)
+            {
+                var errorType = error.GetType().Name;
+                Logger.ListFailed(errorType);
+                return;
+            }
+
+            var items = result.Match(value => value, _ => null!);
+            found = requested == 1 ? items.Items.ToList() : [.. found, .. items.Items];
+            page = requested;
+            total = items.TotalCount;
+            Logger.ListLoaded(found.Count);
+        }
+        catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+        {
+            Logger.ListCancelled();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

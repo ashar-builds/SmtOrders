@@ -1,3 +1,5 @@
+using SmtOrders.Contracts.Common;
+using SmtOrders.Client.Common.Api;
 using System.Net;
 using SmtOrders.Client.Common.Results;
 using SmtOrders.Client.Features.Components;
@@ -16,9 +18,9 @@ public sealed class ComponentHandlerTests(TestContext testContext) : HandlerTest
         var entityId = Guid.CreateVersion7();
         Server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List(Json.Component(entityId, "Resistor", 5)));
 
-        var result = await Handler<GetComponentsHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetComponentsHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
-        var items = Success(result);
+        var items = Success(result).Items;
         Assert.HasCount(1, items);
         Assert.AreEqual(entityId, items[0].Id);
         Assert.IsEmpty(Warnings);
@@ -29,9 +31,9 @@ public sealed class ComponentHandlerTests(TestContext testContext) : HandlerTest
     {
         Server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.InternalServerError);
 
-        var result = await Handler<GetComponentsHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetComponentsHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
-        Failure<IReadOnlyList<ComponentResponse>, UnexpectedError>(result);
+        Failure<PagedResponse<ComponentResponse>, UnexpectedError>(result);
         var warning = Assert.ContainsSingle(Warnings);
         Assert.Contains("Loading the components", warning.Message);
         Assert.Contains("UnexpectedError", warning.Message);
@@ -42,9 +44,9 @@ public sealed class ComponentHandlerTests(TestContext testContext) : HandlerTest
     {
         Server.Fail(HttpMethod.Get, "/api/components", new HttpRequestException("down"));
 
-        var result = await Handler<GetComponentsHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetComponentsHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
-        Failure<IReadOnlyList<ComponentResponse>, UnavailableError>(result);
+        Failure<PagedResponse<ComponentResponse>, UnavailableError>(result);
     }
 
     [TestMethod]

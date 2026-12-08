@@ -1,7 +1,7 @@
 using SmtOrders.Api.Common.Handlers;
 using SmtOrders.Api.Features.Components;
-using SmtOrders.Contracts.Boards;
 using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Boards;
 using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Boards;
@@ -23,7 +23,7 @@ public sealed partial class UpdateBoardHandler(
             return invalid;
         }
 
-        var board = await boards.GetWithComponentsAsync(id, cancellationToken);
+        var board = await boards.FindAsync(id, cancellationToken);
 
         if (board is null)
         {
@@ -31,8 +31,8 @@ public sealed partial class UpdateBoardHandler(
             return BoardErrors.NotFound(id);
         }
 
-        var selected = await components.GetByIdsAsync(request.ComponentIds.ToList(), cancellationToken);
-        var missing = Selection.Missing(request.ComponentIds, selected);
+        var added = await components.GetByIdsAsync(request.AddComponentIds.ToList(), cancellationToken);
+        var missing = Selection.Missing(request.AddComponentIds, added);
 
         if (missing.Count > 0)
         {
@@ -40,17 +40,28 @@ public sealed partial class UpdateBoardHandler(
             return ComponentErrors.NotFound(missing);
         }
 
+        var total = await boards.CountComponentsAsync(id, cancellationToken);
+        await boards.LoadComponentsAsync(board, [.. request.AddComponentIds, .. request.RemoveComponentIds], cancellationToken);
+        var loaded = board.Components.Count;
+        board.ChangeComponents(added, request.RemoveComponentIds);
+
+        if (total - loaded + board.Components.Count == 0)
+        {
+            var empty = InputGuard.Invalid("A board needs at least one component.");
+            logger.InvalidInput(Operation, empty.Reasons);
+            return empty;
+        }
+
         board.Description = request.Description;
         board.Length = request.Length;
         board.Width = request.Width;
-        board.ReplaceComponents(selected);
         logger.Saving(Operation);
         await boards.SaveChangesAsync(cancellationToken);
 
-        LogBoardUpdated(board.Id, selected.Count);
-        return new IdResponse(board.Id);
+        LogBoardUpdated(id, request.AddComponentIds.Count, request.RemoveComponentIds.Count);
+        return new IdResponse(id);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Board {BoardId} was updated and now uses {ComponentCount} components")]
-    private partial void LogBoardUpdated(Guid boardId, int componentCount);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Board {BoardId} was updated ({Added} components to add, {Removed} to remove)")]
+    private partial void LogBoardUpdated(Guid boardId, int added, int removed);
 }

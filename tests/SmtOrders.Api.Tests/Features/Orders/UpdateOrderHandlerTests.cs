@@ -14,84 +14,89 @@ namespace SmtOrders.Api.Tests.Features.Orders;
 [TestClass]
 public sealed class UpdateOrderHandlerTests(TestContext testContext)
 {
-    private static readonly DateTimeOffset NewDate = new(2027, 1, 15, 10, 0, 0, TimeSpan.Zero);
-
     private readonly IOrderRepository orders = Substitute.For<IOrderRepository>();
-
     private readonly IBoardRepository boards = Substitute.For<IBoardRepository>();
-
     private readonly FakeLogger<UpdateOrderHandler> logger = new();
 
     private CancellationToken CancellationToken => testContext.CancellationToken;
 
-    [TestMethod]
-    public async Task HandleAsync_ExistingOrder_UpdatesFieldsReplacesBoardsAndSaves()
-    {
-        var kept = TestData.NewBoard("Kept");
-        var released = TestData.NewBoard("Released");
-        var added = TestData.NewBoard("Added");
-        var order = TestData.NewOrder("Old", kept, released);
-        orders.GetWithBoardsAsync(order.Id, CancellationToken).Returns(order);
-        boards.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Board> { kept, added });
-        var request = new UpdateOrderRequest { Description = "New", OrderDate = NewDate, BoardIds = [kept.Id, added.Id] };
+    private UpdateOrderHandler Handler => new(orders, boards, logger);
 
-        var result = await new UpdateOrderHandler(orders, boards, logger).HandleAsync(order.Id, request, CancellationToken);
+    private static UpdateOrderRequest Request(Guid[]? add = null, Guid[]? remove = null) =>
+        new() { Description = "New", OrderDate = new DateTimeOffset(2026, 12, 9, 8, 0, 0, TimeSpan.Zero), AddBoardIds = add ?? [], RemoveBoardIds = remove ?? [] };
+
+    private Order Existing(int total, params Board[] links)
+    {
+        var order = TestData.NewOrder("Old");
+        orders.FindAsync(order.Id, CancellationToken).Returns(order);
+        orders.CountBoardsAsync(order.Id, CancellationToken).Returns(total);
+        orders.When(repository => repository.LoadBoardsAsync(order, Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken))
+            .Do(_ =>
+            {
+                foreach (var link in links)
+                {
+                    order.Boards.Add(link);
+                }
+            });
+        return order;
+    }
+
+    private void Found(params Board[] found) =>
+        boards.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(found.ToList());
+
+    [TestMethod]
+    public async Task HandleAsync_AddsRemovesAndSaves()
+    {
+        var removed = TestData.NewBoard("removed");
+        var added = TestData.NewBoard("added");
+        var order = Existing(total: 3, removed);
+        Found(added);
+
+        var result = await Handler.HandleAsync(order.Id, Request([added.Id], [removed.Id]), CancellationToken);
 
         Assert.AreEqual(order.Id, ResultAssert.Succeeded(result).Id);
+        Assert.AreSame(added, Assert.ContainsSingle(order.Boards));
         Assert.AreEqual("New", order.Description);
-        Assert.AreEqual(NewDate, order.OrderDate);
-        CollectionAssert.AreEquivalent(new[] { kept, added }, order.Boards.ToArray());
+        await orders.Received(1).LoadBoardsAsync(order, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2), CancellationToken);
         await orders.Received(1).SaveChangesAsync(CancellationToken);
     }
 
     [TestMethod]
-    public async Task HandleAsync_ExistingOrder_LogsUpdateWithCount()
+    public async Task HandleAsync_RemovingTheLastBoard_IsRejectedAndNothingIsSaved()
     {
-        var board = TestData.NewBoard();
-        var order = TestData.NewOrder("Order", board);
-        orders.GetWithBoardsAsync(order.Id, CancellationToken).Returns(order);
-        boards.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Board> { board });
-        var request = new UpdateOrderRequest { Description = "New", OrderDate = NewDate, BoardIds = [board.Id] };
+        var only = TestData.NewBoard("only");
+        var order = Existing(total: 1, only);
+        Found();
 
-        await new UpdateOrderHandler(orders, boards, logger).HandleAsync(order.Id, request, CancellationToken);
+        var result = await Handler.HandleAsync(order.Id, Request(remove: [only.Id]), CancellationToken);
 
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
-        Assert.AreEqual(LogLevel.Information, record.Level);
-        Assert.Contains(order.Id.ToString(), record.Message);
-        Assert.Contains("1 boards", record.Message);
+        var error = ResultAssert.Failed<IdResponse, ValidationError>(result);
+        Assert.AreEqual("An order needs at least one board.", Assert.ContainsSingle(error.Reasons));
+        await orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        Assert.AreEqual("Old", order.Description);
     }
 
     [TestMethod]
-    public async Task HandleAsync_UnknownOrder_ReturnsNotFoundWithoutLookingUpBoardsOrSaving()
+    public async Task HandleAsync_UnknownBoardToAdd_ReturnsNotFoundAndSavesNothing()
+    {
+        var missing = Guid.CreateVersion7();
+        var order = Existing(total: 1);
+        Found();
+
+        var result = await Handler.HandleAsync(order.Id, Request([missing]), CancellationToken);
+
+        Assert.Contains(missing.ToString(), ResultAssert.Failed<IdResponse, NotFoundError>(result).Title);
+        await orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_UnknownOrder_ReturnsNotFound()
     {
         var id = Guid.CreateVersion7();
-        orders.GetWithBoardsAsync(id, CancellationToken).Returns((Order?)null);
-        var request = new UpdateOrderRequest { Description = "New", OrderDate = NewDate, BoardIds = [Guid.CreateVersion7()] };
 
-        var result = await new UpdateOrderHandler(orders, boards, logger).HandleAsync(id, request, CancellationToken);
+        var result = await Handler.HandleAsync(id, Request(), CancellationToken);
 
-        var error = ResultAssert.Failed<IdResponse, NotFoundError>(result);
-        Assert.Contains(id.ToString(), error.Title);
-        await boards.DidNotReceive().GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
-        await orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_SomeBoardsUnknown_ReturnsNotFoundAndLeavesTheOrderUntouched()
-    {
-        var existing = TestData.NewBoard("Existing");
-        var order = TestData.NewOrder("Old", existing);
-        var unknown = Guid.CreateVersion7();
-        orders.GetWithBoardsAsync(order.Id, CancellationToken).Returns(order);
-        boards.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Board>());
-        var request = new UpdateOrderRequest { Description = "New", OrderDate = NewDate, BoardIds = [unknown] };
-
-        var result = await new UpdateOrderHandler(orders, boards, logger).HandleAsync(order.Id, request, CancellationToken);
-
-        var error = ResultAssert.Failed<IdResponse, NotFoundError>(result);
-        Assert.Contains(unknown.ToString(), error.Title);
-        Assert.AreEqual("Old", order.Description);
-        Assert.AreSame(existing, Assert.ContainsSingle(order.Boards));
-        await orders.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        Assert.Contains(id.ToString(), ResultAssert.Failed<IdResponse, NotFoundError>(result).Title);
+        Assert.AreEqual(LogLevel.Warning, logger.Collector.GetSnapshot()[^1].Level);
     }
 }

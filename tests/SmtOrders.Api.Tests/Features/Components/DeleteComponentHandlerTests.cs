@@ -12,73 +12,56 @@ namespace SmtOrders.Api.Tests.Features.Components;
 public sealed class DeleteComponentHandlerTests(TestContext testContext)
 {
     private readonly IComponentRepository repository = Substitute.For<IComponentRepository>();
-
     private readonly FakeLogger<DeleteComponentHandler> logger = new();
 
     private CancellationToken CancellationToken => testContext.CancellationToken;
 
-    [TestMethod]
-    public async Task HandleAsync_ComponentNoBoardUses_RemovesSavesAndLogs()
+    private Component Existing(bool inUse)
     {
         var component = TestData.NewComponent();
-        repository.GetWithBoardsAsync(component.Id, CancellationToken).Returns(component);
+        repository.FindAsync(component.Id, CancellationToken).Returns(component);
+        repository.IsUsedByABoardAsync(component.Id, CancellationToken).Returns(inUse);
+        return component;
+    }
+
+    private FakeLogRecord Outcome() =>
+        Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
+
+    [TestMethod]
+    public async Task HandleAsync_UnusedComponent_RemovesSavesAndLogs()
+    {
+        var component = Existing(inUse: false);
 
         var result = await new DeleteComponentHandler(repository, logger).HandleAsync(component.Id, CancellationToken);
 
         Assert.AreEqual(Unit.Value, ResultAssert.Succeeded(result));
         repository.Received(1).Remove(component);
         await repository.Received(1).SaveChangesAsync(CancellationToken);
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
-        Assert.AreEqual(LogLevel.Information, record.Level);
-        Assert.Contains(component.Id.ToString(), record.Message);
+        Assert.AreEqual(LogLevel.Information, Outcome().Level);
     }
 
     [TestMethod]
-    public async Task HandleAsync_ComponentUsedByBoards_ReturnsConflictListingEachBoard()
+    public async Task HandleAsync_ComponentInUse_ReturnsAConflictThatListsNothing()
     {
-        var component = TestData.NewComponent();
-        var front = TestData.NewBoard("Front panel", component);
-        var rear = TestData.NewBoard("Rear panel", component);
-        repository.GetWithBoardsAsync(component.Id, CancellationToken).Returns(component);
+        var component = Existing(inUse: true);
 
         var result = await new DeleteComponentHandler(repository, logger).HandleAsync(component.Id, CancellationToken);
 
         var error = ResultAssert.Failed<Unit, ConflictError>(result);
-        Assert.Contains("cannot be deleted", error.Title);
-        Assert.HasCount(2, error.Reasons);
-        Assert.Contains(front.Id.ToString(), error.Reasons[0]);
-        Assert.Contains("Front panel", error.Reasons[0]);
-        Assert.Contains(rear.Id.ToString(), error.Reasons[1]);
-        Assert.Contains("Rear panel", error.Reasons[1]);
-    }
-
-    [TestMethod]
-    public async Task HandleAsync_ComponentUsedByBoards_DoesNotRemoveOrSaveAndLogsWarning()
-    {
-        var component = TestData.NewComponent();
-        TestData.NewBoard("Board", component);
-        repository.GetWithBoardsAsync(component.Id, CancellationToken).Returns(component);
-
-        await new DeleteComponentHandler(repository, logger).HandleAsync(component.Id, CancellationToken);
-
+        Assert.AreEqual("The component cannot be deleted because it is used by boards.", error.Title);
+        Assert.IsEmpty(error.Reasons);
         repository.DidNotReceive().Remove(Arg.Any<Component>());
-        await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        var record = Assert.ContainsSingle(logger.Collector.GetSnapshot().Where(entry => entry.Level >= LogLevel.Information));
-        Assert.AreEqual(LogLevel.Warning, record.Level);
-        Assert.Contains(component.Id.ToString(), record.Message);
+        Assert.AreEqual(LogLevel.Warning, Outcome().Level);
     }
 
     [TestMethod]
-    public async Task HandleAsync_UnknownComponent_ReturnsNotFoundAndDoesNothing()
+    public async Task HandleAsync_UnknownComponent_ReturnsNotFound()
     {
         var id = Guid.CreateVersion7();
-        repository.GetWithBoardsAsync(id, CancellationToken).Returns((Component?)null);
 
         var result = await new DeleteComponentHandler(repository, logger).HandleAsync(id, CancellationToken);
 
-        var error = ResultAssert.Failed<Unit, NotFoundError>(result);
-        Assert.Contains(id.ToString(), error.Title);
+        Assert.Contains(id.ToString(), ResultAssert.Failed<Unit, NotFoundError>(result).Title);
         repository.DidNotReceive().Remove(Arg.Any<Component>());
-        await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

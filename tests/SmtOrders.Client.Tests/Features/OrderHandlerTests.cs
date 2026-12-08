@@ -1,3 +1,5 @@
+using SmtOrders.Contracts.Common;
+using SmtOrders.Client.Common.Api;
 using System.Net;
 using SmtOrders.Client.Common.Results;
 using SmtOrders.Client.Features.Orders;
@@ -17,9 +19,9 @@ public sealed class OrderHandlerTests(TestContext testContext) : HandlerTestBase
         var boardId = Guid.CreateVersion7();
         Server.Respond(HttpMethod.Get, "/api/orders", HttpStatusCode.OK, Json.List(Json.Order(entityId, "Batch 42", "2026-12-04T08:00:00+00:00", Json.Board(boardId, "Main", 120.5m, 80m))));
 
-        var result = await Handler<GetOrdersHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetOrdersHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
-        var items = Success(result);
+        var items = Success(result).Items;
         Assert.HasCount(1, items);
         Assert.AreEqual(entityId, items[0].Id);
         Assert.IsEmpty(Warnings);
@@ -30,9 +32,9 @@ public sealed class OrderHandlerTests(TestContext testContext) : HandlerTestBase
     {
         Server.Respond(HttpMethod.Get, "/api/orders", HttpStatusCode.InternalServerError);
 
-        var result = await Handler<GetOrdersHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetOrdersHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
-        Failure<IReadOnlyList<OrderResponse>, UnexpectedError>(result);
+        Failure<PagedResponse<OrderResponse>, UnexpectedError>(result);
         var warning = Assert.ContainsSingle(Warnings);
         Assert.Contains("Loading the orders", warning.Message);
         Assert.Contains("UnexpectedError", warning.Message);
@@ -43,9 +45,9 @@ public sealed class OrderHandlerTests(TestContext testContext) : HandlerTestBase
     {
         Server.Fail(HttpMethod.Get, "/api/orders", new HttpRequestException("down"));
 
-        var result = await Handler<GetOrdersHandler>().HandleAsync(CancellationToken);
+        var result = await Handler<GetOrdersHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
-        Failure<IReadOnlyList<OrderResponse>, UnavailableError>(result);
+        Failure<PagedResponse<OrderResponse>, UnavailableError>(result);
     }
 
     [TestMethod]
@@ -86,11 +88,11 @@ public sealed class OrderHandlerTests(TestContext testContext) : HandlerTestBase
         var date = new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero);
         Server.Respond(HttpMethod.Put, $"/api/orders/{entityId}", HttpStatusCode.OK, Json.Id(entityId));
 
-        var result = await Handler<UpdateOrderHandler>().HandleAsync(entityId, new UpdateOrderRequest { Description = "Batch 43", OrderDate = date, BoardIds = [boardId] }, CancellationToken);
+        var result = await Handler<UpdateOrderHandler>().HandleAsync(entityId, new UpdateOrderRequest { Description = "Batch 43", OrderDate = date, AddBoardIds = [boardId] }, CancellationToken);
 
         Assert.AreEqual(entityId, Success(result).Id);
         var request = Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Put, $"/api/orders/{entityId}"));
-        Assert.AreEqual($"{{\"description\":\"Batch 43\",\"orderDate\":\"2026-12-04T08:00:00+00:00\",\"boardIds\":[\"{boardId}\"]}}", request.Body);
+        Assert.AreEqual($"{{\"description\":\"Batch 43\",\"orderDate\":\"2026-12-04T08:00:00+00:00\",\"addBoardIds\":[\"{boardId}\"],\"removeBoardIds\":[]}}", request.Body);
     }
 
     [TestMethod]
@@ -101,7 +103,7 @@ public sealed class OrderHandlerTests(TestContext testContext) : HandlerTestBase
         var date = new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero);
         Server.Problem(HttpMethod.Put, $"/api/orders/{entityId}", HttpStatusCode.NotFound, "It was not found.");
 
-        var result = await Handler<UpdateOrderHandler>().HandleAsync(entityId, new UpdateOrderRequest { Description = "Batch 43", OrderDate = date, BoardIds = [boardId] }, CancellationToken);
+        var result = await Handler<UpdateOrderHandler>().HandleAsync(entityId, new UpdateOrderRequest { Description = "Batch 43", OrderDate = date, AddBoardIds = [boardId] }, CancellationToken);
 
         Assert.AreEqual("It was not found.", Failure<SmtOrders.Contracts.Common.IdResponse, NotFoundError>(result).Title);
         Assert.Contains("Updating an order", Assert.ContainsSingle(Warnings).Message);

@@ -1,4 +1,5 @@
 using SmtOrders.Api.Common.Handlers;
+using SmtOrders.Contracts.Common;
 using SmtOrders.Contracts.Orders;
 using SmtOrders.Contracts.Results;
 
@@ -8,17 +9,22 @@ public sealed partial class GetOrdersHandler(IOrderRepository repository, ILogge
 {
     private const string Operation = "Listing the orders";
 
-    public async Task<Result<IReadOnlyList<OrderResponse>>> HandleAsync(CancellationToken cancellationToken)
+    public async Task<Result<PagedResponse<OrderResponse>>> HandleAsync(OrderQuery query, CancellationToken cancellationToken)
     {
         logger.Started(Operation);
 
-        var orders = await repository.GetAllWithBoardsAndComponentsAsync(cancellationToken);
+        if (InputGuard.Request(query) is { } invalid)
+        {
+            logger.InvalidInput(Operation, invalid.Reasons);
+            return invalid;
+        }
 
-        IReadOnlyList<OrderResponse> responses = orders.Select(order => order.ToResponse()).ToList();
-        LogOrdersReturned(orders.Count);
-        return responses;
+        var page = await repository.GetPageAsync(query, cancellationToken);
+
+        LogOrdersReturned(page.Items.Count, page.TotalCount, page.Page);
+        return page;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} orders were returned")]
-    private partial void LogOrdersReturned(int count);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Returned {Count} of {TotalCount} orders (page {Page})")]
+    private partial void LogOrdersReturned(int count, int totalCount, int page);
 }

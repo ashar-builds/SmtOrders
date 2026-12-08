@@ -135,9 +135,7 @@ public sealed class OpenApiDocumentTests(TestContext testContext)
 
     [TestMethod]
     [DataRow("CreateBoardRequest", "componentIds")]
-    [DataRow("UpdateBoardRequest", "componentIds")]
     [DataRow("CreateOrderRequest", "boardIds")]
-    [DataRow("UpdateOrderRequest", "boardIds")]
     public async Task Document_SelectionRequests_DescribeARequiredNonEmptyListOfIds(string schemaName, string property)
     {
         var schemas = await LoadSchemasAsync();
@@ -149,6 +147,22 @@ public sealed class OpenApiDocumentTests(TestContext testContext)
         Assert.AreEqual("array", ids.GetProperty("type").GetString());
         Assert.AreEqual("uuid", ids.GetProperty("items").GetProperty("format").GetString());
         Assert.AreEqual(1, ids.GetProperty("minItems").GetInt32());
+        Assert.AreEqual(DomainRules.MaximumSelectionChange, ids.GetProperty("maxItems").GetInt32());
+    }
+
+    [TestMethod]
+    [DataRow("UpdateBoardRequest", "addComponentIds")]
+    [DataRow("UpdateBoardRequest", "removeComponentIds")]
+    [DataRow("UpdateOrderRequest", "addBoardIds")]
+    [DataRow("UpdateOrderRequest", "removeBoardIds")]
+    public async Task Document_UpdateRequests_DescribeOptionalCappedListsOfIds(string schemaName, string property)
+    {
+        var schemas = await LoadSchemasAsync();
+
+        var schema = schemas.GetProperty(schemaName);
+
+        Assert.IsFalse(schema.GetProperty("required").EnumerateArray().Any(required => required.GetString() == property));
+        Assert.AreEqual(DomainRules.MaximumSelectionChange, schema.GetProperty("properties").GetProperty(property).GetProperty("maxItems").GetInt32());
     }
 
     [TestMethod]

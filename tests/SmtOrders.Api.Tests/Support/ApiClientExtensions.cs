@@ -52,12 +52,18 @@ internal static class ApiClientExtensions
         return response.StatusCode;
     }
 
-    public static async Task<JsonElement> ConflictReasonsAsync(this HttpClient client, string url, CancellationToken cancellationToken)
+    public static async Task<JsonElement> ItemsAsync(this HttpClient client, string url, CancellationToken cancellationToken)
     {
-        using var response = await client.DeleteAsync(url, cancellationToken);
-        response.AssertProblem(HttpStatusCode.Conflict);
-        return (await response.ReadJsonAsync(cancellationToken)).GetProperty("reasons");
+        using var response = await client.GetAsync(url, cancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        return (await response.ReadJsonAsync(cancellationToken)).GetProperty("items");
     }
+
+    public static async Task<string[]> DescriptionsAsync(this HttpClient client, string url, CancellationToken cancellationToken) =>
+        (await client.ItemsAsync(url, cancellationToken)).EnumerateArray().Select(item => item.GetProperty("description").GetString()!).ToArray();
+
+    public static Task<JsonElement> GetElementAsync(this HttpClient client, string url, CancellationToken cancellationToken) =>
+        client.GetFromJsonAsync<JsonElement>(url, cancellationToken);
 
     private static async Task<Guid> ReadIdAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {

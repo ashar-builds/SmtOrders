@@ -14,6 +14,7 @@ internal sealed class BoardConfiguration : IEntityTypeConfiguration<Board>
         builder.HasKey(board => board.Id);
         builder.Property(board => board.Id).ValueGeneratedNever();
         builder.Property(board => board.Description).IsRequired().HasMaxLength(DomainRules.DescriptionMaxLength);
+        builder.HasIndex(board => new { board.Description, board.Id });
         builder.Property(board => board.Length).HasPrecision(DomainRules.DimensionPrecision, DomainRules.DimensionScale);
         builder.Property(board => board.Width).HasPrecision(DomainRules.DimensionPrecision, DomainRules.DimensionScale);
 

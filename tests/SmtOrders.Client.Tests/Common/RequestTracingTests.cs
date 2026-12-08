@@ -1,3 +1,4 @@
+using SmtOrders.Client.Common.Api;
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -28,11 +29,11 @@ public sealed class RequestTracingTests(TestContext testContext)
     public async Task EachCall_SendsItsOwnRequestIdAndLogsIt()
     {
         using var server = new FakeApiServer();
-        server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "[]");
+        server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List());
         await using var provider = Client(server);
 
-        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(CancellationToken);
-        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(CancellationToken);
+        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
+        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
         var sent = server.Requests.Select(request => request.RequestId).ToList();
         Assert.IsTrue(sent.All(id => Guid.TryParseExact(id, "N", out _)));
@@ -50,7 +51,7 @@ public sealed class RequestTracingTests(TestContext testContext)
         server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.InternalServerError);
         await using var provider = Client(server);
 
-        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(CancellationToken);
+        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
         Assert.AreEqual(LogLevel.Error, TraceRecords(provider)[^1].Level);
     }
@@ -62,12 +63,11 @@ public sealed class RequestTracingTests(TestContext testContext)
         server.Fail(HttpMethod.Get, "/api/components", new HttpRequestException("secret-host refused the connection"));
         await using var provider = Client(server);
 
-        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(CancellationToken);
+        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(new ListRequest(1, 5), null, CancellationToken);
 
         var error = TraceRecords(provider)[^1];
         Assert.AreEqual(LogLevel.Error, error.Level);
-        Assert.Contains("HttpRequestException", error.Message);
+        Assert.IsInstanceOfType<HttpRequestException>(error.Exception);
         Assert.DoesNotContain("secret-host", error.Message);
-        Assert.IsNull(error.Exception);
     }
 }

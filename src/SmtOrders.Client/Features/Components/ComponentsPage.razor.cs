@@ -1,3 +1,5 @@
+using SmtOrders.Client.Common.Api;
+using SmtOrders.Contracts.Common;
 using Microsoft.AspNetCore.Components;
 using SmtOrders.Contracts.Components;
 using SmtOrders.Contracts.Results;
@@ -19,8 +21,8 @@ public partial class ComponentsPage
 
     private string DeleteTitle => $"Delete {deleting?.Description}?";
 
-    protected override Task<Result<IReadOnlyList<ComponentResponse>>> LoadAsync(CancellationToken cancellationToken) =>
-        GetComponents.HandleAsync(cancellationToken);
+    protected override Task<Result<PagedResponse<ComponentResponse>>> LoadAsync(ListRequest list, CancellationToken cancellationToken) =>
+        GetComponents.HandleAsync(list, null, cancellationToken);
 
     private void OpenCreate()
     {

@@ -22,6 +22,6 @@ How the brief (`Task_New_EN.pdf`) is met.
 | Version control | Git, hosted on GitHub |
 | Build and release pipeline | GitHub Actions, see [Deployment](deployment.md) |
 | Web interface calling a Web API | Blazor WebAssembly, see [Web client](client.md) |
-| Login and authentication | **not implemented** |
+| Login and authentication | Auth0, see [Authentication](authentication.md) |
 | Persistence between restarts | SQL Server |
 | Containers | see [Docker](docker.md) |

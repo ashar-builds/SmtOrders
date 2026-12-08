@@ -10,16 +10,16 @@ namespace SmtOrders.Api.Features.Components;
 [Route("api/components")]
 public sealed class ComponentsController : ApiControllerBase
 {
-    /// <summary>Gets all components, optionally only those of one board.</summary>
-    /// <param name="boardId">When given, only components of this board are returned.</param>
+    /// <summary>Gets one page of components.</summary>
+    /// <param name="query">The page, search, sort order and filters.</param>
     [HttpGet]
     [ValidationProblemResponse]
-    [ProducesResponseType<IReadOnlyList<ComponentResponse>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<ComponentResponse>>> GetAll(
-        [FromQuery, NotEmptyGuid] Guid? boardId,
+    [ProducesResponseType<PagedResponse<ComponentResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResponse<ComponentResponse>>> GetAll(
+        [FromQuery] ComponentQuery query,
         [FromServices] GetComponentsHandler handler,
         CancellationToken cancellationToken) =>
-        ToOk(await handler.HandleAsync(boardId, cancellationToken));
+        ToOk(await handler.HandleAsync(query, cancellationToken));
 
     /// <summary>Gets a component.</summary>
     /// <param name="id">The identifier of the component.</param>

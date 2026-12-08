@@ -1,0 +1,35 @@
+@using SmtOrders.Client.Features.Components
+@using SmtOrders.Contracts.Boards
+@using SmtOrders.Contracts.Common
+@using SmtOrders.Contracts.Components
+@using SmtOrders.Contracts.Results
+@inject GetComponentsHandler GetComponents
+
+<div>
+    <span class="font-medium">@Board.Description</span>
+    <span class="text-muted-foreground">@Board.Length.ToString("0.###") mm by @Board.Width.ToString("0.###") mm</span>
+</div>
+<BbButton Type="ButtonType.Button" Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="h-auto px-0"
+          AriaLabel="@($"{(expanded ? "Hide" : "Show")} the components of {Board.Description}")" OnClick="() => expanded = !expanded">
+    @(expanded ? "Hide components" : $"Show components ({Board.ComponentCount})")
+</BbButton>
+@if (expanded)
+{
+    <div class="mt-1 pl-4">
+        <PagedList TItem="ComponentResponse" Load="LoadAsync" EmptyText="This board has no components.">
+            <ChildContent Context="component">
+                @component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span>
+            </ChildContent>
+        </PagedList>
+    </div>
+}
+
+@code {
+    private bool expanded;
+
+    [Parameter, EditorRequired]
+    public BoardResponse Board { get; set; } = default!;
+
+    private Task<Result<PagedResponse<ComponentResponse>>> LoadAsync(ListRequest list, CancellationToken cancellationToken) =>
+        GetComponents.HandleAsync(list, Board.Id, cancellationToken);
+}

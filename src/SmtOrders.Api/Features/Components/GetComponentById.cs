@@ -18,7 +18,7 @@ public sealed partial class GetComponentByIdHandler(IComponentRepository reposit
             return invalid;
         }
 
-        var component = await repository.GetAsync(id, cancellationToken);
+        var component = await repository.GetSummaryAsync(id, cancellationToken);
 
         if (component is null)
         {
@@ -27,7 +27,7 @@ public sealed partial class GetComponentByIdHandler(IComponentRepository reposit
         }
 
         LogComponentReturned(id);
-        return component.ToResponse();
+        return component;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Component {ComponentId} was returned")]

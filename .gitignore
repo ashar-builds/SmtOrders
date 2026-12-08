@@ -10,3 +10,4 @@ tools/tailwind/
 src/SmtOrders.Client/wwwroot/css/app.css
 
 .env
+/.claude/skills/auth0

@@ -1,4 +1,9 @@
+@using SmtOrders.Client.Features.Boards
+@using SmtOrders.Contracts.Boards
+@using SmtOrders.Contracts.Common
 @using SmtOrders.Contracts.Orders
+@using SmtOrders.Contracts.Results
+@inject GetBoardsHandler GetBoards
 
 <BbDialog Open="Order is not null" OpenChanged="OnOpenChangedAsync">
     <BbDialogContent data-testid="order-detail">
@@ -9,22 +14,12 @@
                 <BbDialogDescription>Placed @Order.OrderDate.LocalDateTime.ToString("g")</BbDialogDescription>
             </BbDialogHeader>
             <div class="max-h-[60vh] min-w-0 overflow-y-auto wrap-anywhere">
-                <p class="mb-2 text-sm font-medium">Boards (@Order.Boards.Count)</p>
-                <ul class="space-y-3 text-sm">
-                    @foreach (var board in Order.Boards)
-                    {
-                        <li>
-                            <span class="font-medium">@board.Description</span>
-                            <span class="text-muted-foreground">@board.Length.ToString("0.###") mm by @board.Width.ToString("0.###") mm</span>
-                            <ul class="mt-1 list-disc pl-5">
-                                @foreach (var component in board.Components)
-                                {
-                                    <li>@component.Description <span class="text-muted-foreground">(qty @component.Quantity)</span></li>
-                                }
-                            </ul>
-                        </li>
-                    }
-                </ul>
+                <p class="mb-2 text-sm font-medium">Boards (@Order.BoardCount)</p>
+                <PagedList TItem="BoardResponse" @key="Order.Id" Load="LoadAsync" EmptyText="This order has no boards.">
+                    <ChildContent Context="board">
+                        <OrderBoard @key="board.Id" Board="board" />
+                    </ChildContent>
+                </PagedList>
             </div>
         }
     </BbDialogContent>
@@ -36,6 +31,9 @@
 
     [Parameter]
     public EventCallback Closed { get; set; }
+
+    private Task<Result<PagedResponse<BoardResponse>>> LoadAsync(ListRequest list, CancellationToken cancellationToken) =>
+        GetBoards.HandleAsync(list, Order!.Id, null, cancellationToken);
 
     private Task OnOpenChangedAsync(bool open) => open ? Task.CompletedTask : Closed.InvokeAsync();
 }

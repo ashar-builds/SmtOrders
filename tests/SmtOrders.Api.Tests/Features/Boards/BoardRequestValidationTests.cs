@@ -22,7 +22,7 @@ public sealed class BoardRequestValidationTests
         Description = description,
         Length = ValidationAssert.Dec(length),
         Width = ValidationAssert.Dec(width),
-        ComponentIds = componentIds ?? OneComponent,
+        AddComponentIds = componentIds ?? [],
     };
 
     [TestMethod]
@@ -107,10 +107,25 @@ public sealed class BoardRequestValidationTests
             ValidationAssert.InvalidMembers(Update(description: new string('a', DomainRules.DescriptionMaxLength + 1))).ToArray());
 
     [TestMethod]
-    public void UpdateBoardRequest_NoComponents_IsInvalid() =>
-        CollectionAssert.AreEqual(
-            new[] { nameof(UpdateBoardRequest.ComponentIds) },
-            ValidationAssert.InvalidMembers(Update(componentIds: [])).ToArray());
+    public void UpdateBoardRequest_WithoutChangesToTheComponents_IsValid() =>
+        Assert.IsEmpty(ValidationAssert.InvalidMembers(Update(componentIds: [])));
+
+    [TestMethod]
+    public void UpdateBoardRequest_AddingAndRemovingTheSameComponent_IsInvalid()
+    {
+        var id = Guid.CreateVersion7();
+        var request = Update(componentIds: [id]) with { RemoveComponentIds = [id] };
+
+        CollectionAssert.AreEqual(new[] { nameof(UpdateBoardRequest.AddComponentIds) }, ValidationAssert.InvalidMembers(request).ToArray());
+    }
+
+    [TestMethod]
+    public void UpdateBoardRequest_MoreThanAHundredIds_IsInvalid()
+    {
+        var request = Update() with { RemoveComponentIds = Enumerable.Range(0, 101).Select(_ => Guid.CreateVersion7()).ToList() };
+
+        CollectionAssert.AreEqual(new[] { nameof(UpdateBoardRequest.RemoveComponentIds) }, ValidationAssert.InvalidMembers(request).ToArray());
+    }
 
     [TestMethod]
     public void UpdateBoardRequest_DuplicateComponents_IsInvalid()
@@ -118,7 +133,7 @@ public sealed class BoardRequestValidationTests
         var id = Guid.CreateVersion7();
 
         CollectionAssert.AreEqual(
-            new[] { nameof(UpdateBoardRequest.ComponentIds) },
+            new[] { nameof(UpdateBoardRequest.AddComponentIds) },
             ValidationAssert.InvalidMembers(Update(componentIds: [id, id])).ToArray());
     }
 }

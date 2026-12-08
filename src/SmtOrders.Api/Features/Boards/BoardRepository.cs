@@ -1,34 +1,61 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using SmtOrders.Api.Common.Persistence;
 using SmtOrders.Api.Domain;
+using SmtOrders.Contracts.Boards;
+using SmtOrders.Contracts.Common;
 
 namespace SmtOrders.Api.Features.Boards;
 
 public sealed class BoardRepository(AppDbContext context) : Repository<Board>(context), IBoardRepository
 {
-    public Task<Board?> GetWithComponentsAsync(Guid id, CancellationToken cancellationToken) =>
-        Set.Include(board => board.Components)
-            .FirstOrDefaultAsync(board => board.Id == id, cancellationToken);
+    private static readonly Expression<Func<Board, BoardResponse>> Summary =
+        board => new BoardResponse(board.Id, board.Description, board.Length, board.Width, board.Components.Count);
 
-    public Task<Board?> GetWithOrdersAsync(Guid id, CancellationToken cancellationToken) =>
-        Set.Include(board => board.Orders)
-            .FirstOrDefaultAsync(board => board.Id == id, cancellationToken);
-
-    public Task<Board?> GetDetailsAsync(Guid id, CancellationToken cancellationToken) =>
-        ReadOnlyWithComponents().FirstOrDefaultAsync(board => board.Id == id, cancellationToken);
-
-    public async Task<IReadOnlyList<Board>> GetAllDetailsAsync(Guid? orderId, CancellationToken cancellationToken)
+    public Task<PagedResponse<BoardResponse>> GetPageAsync(BoardQuery query, CancellationToken cancellationToken)
     {
-        var query = ReadOnlyWithComponents();
+        var boards = Set.AsNoTracking();
 
-        if (orderId is not null)
+        if (query.OrderId is { } orderId)
         {
-            query = query.Where(board => board.Orders.Any(order => order.Id == orderId));
+            boards = boards.Where(board => board.Orders.Any(order => order.Id == orderId));
         }
 
-        return await query.ToListAsync(cancellationToken);
+        if (query.ComponentId is { } componentId)
+        {
+            boards = boards.Where(board => board.Components.Any(component => component.Id == componentId));
+        }
+
+        if (PagingExtensions.ContainsPattern(query.Search) is { } pattern)
+        {
+            boards = boards.Where(board => EF.Functions.Like(board.Description, pattern, PagingExtensions.LikeEscape));
+        }
+
+        var descending = query.Descending ?? false;
+        var sorted = query.SortBy switch
+        {
+            BoardSortField.Length => boards.Sorted(board => board.Length, descending),
+            BoardSortField.Width => boards.Sorted(board => board.Width, descending),
+            BoardSortField.ComponentCount => boards.Sorted(board => board.Components.Count, descending),
+            _ => boards.Sorted(board => board.Description, descending),
+        };
+
+        return sorted.ThenBy(board => board.Id).Select(Summary).ToPageAsync(query, cancellationToken);
     }
 
-    private IQueryable<Board> ReadOnlyWithComponents() =>
-        Set.AsNoTracking().Include(board => board.Components).AsSplitQuery();
+    public Task<BoardResponse?> GetSummaryAsync(Guid id, CancellationToken cancellationToken) =>
+        Set.AsNoTracking().Where(board => board.Id == id).Select(Summary).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<bool> IsUsedByAnOrderAsync(Guid id, CancellationToken cancellationToken) =>
+        Set.AnyAsync(board => board.Id == id && board.Orders.Any(), cancellationToken);
+
+    public Task<int> CountComponentsAsync(Guid id, CancellationToken cancellationToken) =>
+        Set.Where(board => board.Id == id).Select(board => board.Components.Count).SingleAsync(cancellationToken);
+
+    public Task LoadComponentsAsync(Board board, IReadOnlyCollection<Guid> componentIds, CancellationToken cancellationToken) =>
+        Context.Entry(board)
+            .Collection(entity => entity.Components)
+            .Query()
+            .Where(component => componentIds.Contains(component.Id))
+            .LoadAsync(cancellationToken);
 }

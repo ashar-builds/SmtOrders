@@ -1,25 +1,49 @@
 @inherits FormDialogBase<BoardFormModel, BoardResponse>
+@using SmtOrders.Contracts.Components
 @using SmtOrders.Contracts.Boards
 
 <BbDialog Open="Open" OpenChanged="OpenChanged">
     <BbDialogContent>
         <BbDialogHeader>
             <BbDialogTitle>@(IsEdit ? "Edit board" : "New board")</BbDialogTitle>
-            <BbDialogDescription>Select the existing components the board uses. At least one is required.</BbDialogDescription>
+            <BbDialogDescription>A board needs at least one component.</BbDialogDescription>
         </BbDialogHeader>
         @if (EditContext is not null && Model is not null)
         {
             <EditForm EditContext="EditContext" OnSubmit="SubmitAsync" novalidate>
-                <div class="space-y-4 py-4">
+                <div class="max-h-[60vh] space-y-4 overflow-y-auto px-1 py-4">
                     <ProblemAlert Error="Problem" />
                     <BbFormFieldInput TValue="string" @bind-Value="Model.Description" Label="Description *" UpdateTiming="UpdateTiming.Immediate" Placeholder="Main control board" Required="true" />
                     <div class="grid grid-cols-2 gap-4">
                         <RequiredNumberField TValue="decimal" @bind-Value="Model.Length" Label="Length (mm) *" Min="0m" DecimalPlaces="3" />
                         <RequiredNumberField TValue="decimal" @bind-Value="Model.Width" Label="Width (mm) *" Min="0m" DecimalPlaces="3" />
                     </div>
-                    <BbFormFieldMultiSelect TValue="Guid" @bind-Values="Model.ComponentIds" Options="options" Label="Components *"
-                                            Placeholder="Select components..." SearchPlaceholder="Search components..."
-                                            EmptyMessage="No components found. Create one first." PopoverWidth="w-[420px]" Required="true" />
+                    @if (IsEdit)
+                    {
+                        <div class="space-y-2" data-testid="current-components">
+                            <p class="text-sm font-medium">
+                                Current components (@Model.CurrentComponentCount)
+                                @if (Model.RemovedComponentIds.Count > 0)
+                                {
+                                    <span class="text-muted-foreground">@Model.RemovedComponentIds.Count to remove</span>
+                                }
+                            </p>
+                            <PagedList TItem="ComponentResponse" @key="Item!.Id" Load="LoadCurrentAsync">
+                                <ChildContent Context="component">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="@(Model.RemovedComponentIds.Contains(component.Id) ? "wrap-anywhere line-through text-muted-foreground" : "wrap-anywhere")">@component.Description</span>
+                                        <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small"
+                                                  AriaLabel="@($"{(Model.RemovedComponentIds.Contains(component.Id) ? "Keep" : "Remove")} {component.Description}")"
+                                                  OnClick="() => ToggleRemoval(component.Id)">
+                                            @(Model.RemovedComponentIds.Contains(component.Id) ? "Undo" : "Remove")
+                                        </BbButton>
+                                    </div>
+                                </ChildContent>
+                            </PagedList>
+                        </div>
+                    }
+                    <EntityPicker Label="@(IsEdit ? "Add components" : "Components *")" @bind-Values="Model.ComponentIds" Load="LoadChoicesAsync"
+                                  Placeholder="Select components..." SearchPlaceholder="Search components..." EmptyMessage="No components found. Create one first." />
                 </div>
                 <BbDialogFooter>
                     <BbDialogClose>

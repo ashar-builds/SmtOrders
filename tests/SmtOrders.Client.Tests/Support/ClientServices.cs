@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.WebAssembly.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -20,6 +21,7 @@ internal static class ClientServices
         services.AddSingleton(clock ?? TimeProvider.System);
         services.AddApiOptions(configuration);
         services.AddApiClients();
+        services.AddSingleton<IAccessTokenProvider>(new FakeTokenProvider());
         services.AddHandlers();
         services.ConfigureAll<HttpClientFactoryOptions>(options =>
             options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = server));

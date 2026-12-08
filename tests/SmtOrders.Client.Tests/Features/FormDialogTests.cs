@@ -112,31 +112,35 @@ public sealed class FormDialogTests : ClientComponentTests
     }
 
     [TestMethod]
-    public async Task EditBoard_AfterClearingTheDescriptionAndComponents_StaysInTheDialog()
+    public async Task EditBoard_AfterClearingTheDescriptionAndRemovingTheOnlyComponent_StaysInTheDialog()
     {
         Open<BoardsPage>("button[aria-label='Edit Main']");
         AssertSaveDisabled(false);
 
         await SetTextAsync("Description", string.Empty);
-        RemoveOnlySelection("Components");
+        Hosts.WaitForElement("button[aria-label='Remove Resistor']").Click();
         SubmitDialog();
 
         AssertSaveDisabled(true);
-        Hosts.WaitForAssertion(() => StringAssert.Contains(Hosts.Markup, "must contain at least one id"));
+        Hosts.WaitForAssertion(() => StringAssert.Contains(Hosts.Markup, "A board needs at least one component."));
         Assert.IsEmpty(Server.RequestsTo(HttpMethod.Put, $"/api/boards/{BoardId}"));
+
+        Hosts.Find("button[aria-label='Keep Resistor']").Click();
+        await SetTextAsync("Description", "Main");
+        AssertSaveDisabled(false);
     }
 
     [TestMethod]
-    public void EditOrder_AfterClearingTheBoards_StaysInTheDialog()
+    public void EditOrder_AfterRemovingTheOnlyBoard_StaysInTheDialog()
     {
         Open<OrdersPage>("button[aria-label='Edit Batch']");
         AssertSaveDisabled(false);
 
-        RemoveOnlySelection("Boards");
+        Hosts.WaitForElement("button[aria-label='Remove Main']").Click();
         SubmitDialog();
 
         AssertSaveDisabled(true);
-        Hosts.WaitForAssertion(() => StringAssert.Contains(Hosts.Markup, "must contain at least one id"));
+        Hosts.WaitForAssertion(() => StringAssert.Contains(Hosts.Markup, "An order needs at least one board."));
         Assert.IsEmpty(Server.RequestsTo(HttpMethod.Put, $"/api/orders/{OrderId}"));
     }
 

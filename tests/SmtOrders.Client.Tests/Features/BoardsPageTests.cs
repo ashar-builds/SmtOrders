@@ -51,7 +51,7 @@ public sealed class BoardsPageTests : ClientComponentTests
     [TestMethod]
     public void Render_WithNoBoards_ShowsTheEmptyState()
     {
-        Server.Respond(HttpMethod.Get, "/api/boards", HttpStatusCode.OK, "[]");
+        Server.Respond(HttpMethod.Get, "/api/boards", HttpStatusCode.OK, Json.List());
 
         var cut = Render<BoardsPage>();
 
@@ -107,18 +107,16 @@ public sealed class BoardsPageTests : ClientComponentTests
     }
 
     [TestMethod]
-    public void Create_OffersTheExistingComponentsAsOptions()
+    public void Create_LoadsTheComponentChoicesOnlyWhenThePickerIsOpened()
     {
         var cut = RenderLoaded();
-
         cut.Find("button:contains('New board')").Click();
         Hosts.WaitForElement("[role=dialog] form");
+        Assert.IsEmpty(Server.RequestsTo(HttpMethod.Get, "/api/components"));
 
-        Hosts.WaitForAssertion(() =>
-        {
-            var field = Hosts.FindComponent<BlazorBlueprint.Components.BbFormFieldMultiSelect<Guid>>();
-            Assert.HasCount(2, field.Instance.Options!);
-        });
+        OpenPicker();
+
+        Hosts.WaitForAssertion(() => Assert.HasCount(2, Hosts.FindComponent<BlazorBlueprint.Components.BbFormFieldMultiSelect<Guid>>().Instance.Options!));
     }
 
     [TestMethod]
@@ -156,10 +154,12 @@ public sealed class BoardsPageTests : ClientComponentTests
     public async Task Dispose_WhileTheOptionsAreLoading_CancelsWithoutError()
     {
         ServeBoards();
-        var gate = Server.Hold(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "[]");
+        var gate = Server.Hold(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List());
         var cut = Render<BoardsPage>();
         cut.WaitForAssertion(() => Assert.HasCount(2, cut.FindAll("table tbody tr")));
         cut.Find("button:contains('New board')").Click();
+        Hosts.WaitForElement("[role=dialog] form");
+        OpenPicker();
         Hosts.WaitForAssertion(() => Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Get, "/api/components")));
 
         await DisposeComponentsAsync();
@@ -176,8 +176,10 @@ public sealed class BoardsPageTests : ClientComponentTests
         Server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.InternalServerError);
         var cut = Render<BoardsPage>();
         cut.WaitForAssertion(() => Assert.HasCount(2, cut.FindAll("table tbody tr")));
-
         cut.Find("button:contains('New board')").Click();
+        Hosts.WaitForElement("[role=dialog] form");
+
+        OpenPicker();
 
         Hosts.WaitForAssertion(() => Assert.IsNotNull(Hosts.Find("[role=dialog] [data-testid=problem-alert]")));
     }
@@ -197,24 +199,19 @@ public sealed class BoardsPageTests : ClientComponentTests
     }
 
     [TestMethod]
-    public async Task Edit_PrefillsTheBoardAndPutsTheReplacedSelection()
+    public void Edit_ListsTheCurrentComponentsAndPutsWhatToRemove()
     {
         var cut = RenderLoaded();
         Server.Respond(HttpMethod.Put, $"/api/boards/{MainBoardId}", HttpStatusCode.OK, Json.Id(MainBoardId));
 
         cut.Find("button[aria-label='Edit Main control board']").Click();
-        Hosts.WaitForElement("[role=dialog] form");
-        Hosts.WaitForAssertion(() =>
-        {
-            var selected = Hosts.FindComponent<BlazorBlueprint.Components.BbFormFieldMultiSelect<Guid>>().Instance.Values!;
-            CollectionAssert.AreEquivalent(new[] { ResistorId, DiodeId }, selected.ToArray());
-        });
-        await SetSelectionAsync("Components", ResistorId);
+        Hosts.WaitForElement("button[aria-label='Remove Diode 1N4148']").Click();
         SubmitDialog();
 
         Hosts.WaitForAssertion(() => Assert.IsEmpty(Hosts.FindAll("[role=dialog]")));
+        StringAssert.EndsWith(Server.RequestsTo(HttpMethod.Get, "/api/components")[0].PathAndQuery, $"boardId={MainBoardId}");
         var request = Assert.ContainsSingle(Server.RequestsTo(HttpMethod.Put, $"/api/boards/{MainBoardId}"));
-        Assert.AreEqual($"{{\"description\":\"Main control board\",\"length\":120.5,\"width\":80,\"componentIds\":[\"{ResistorId}\"]}}", request.Body);
+        Assert.AreEqual($"{{\"description\":\"Main control board\",\"length\":120.5,\"width\":80,\"addComponentIds\":[],\"removeComponentIds\":[\"{DiodeId}\"]}}", request.Body);
     }
 
     [TestMethod]

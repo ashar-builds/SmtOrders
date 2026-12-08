@@ -15,6 +15,6 @@ public sealed record CreateOrderRequest
     public required DateTimeOffset OrderDate { get; init; }
 
     /// <summary>The identifiers of the existing boards the order includes. At least one, without duplicates.</summary>
-    [DistinctNonEmpty]
+    [DistinctNonEmpty, MaxLength(DomainRules.MaximumSelectionChange)]
     public required IReadOnlyList<Guid> BoardIds { get; init; }
 }

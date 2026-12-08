@@ -1,4 +1,3 @@
-using SmtOrders.Api.Domain;
 using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Components;
@@ -10,7 +9,5 @@ internal static class ComponentErrors
     public static NotFoundError NotFound(IReadOnlyList<Guid> ids) =>
         new($"Components were not found: {string.Join(", ", ids)}.");
 
-    public static ConflictError InUse(Component component) => new(
-        "The component cannot be deleted because it is used by boards.",
-        component.Boards.Select(board => $"Board {board.Id} ('{board.Description}') uses this component.").ToList());
+    public static ConflictError InUse() => new("The component cannot be deleted because it is used by boards.", []);
 }

@@ -102,12 +102,12 @@ public sealed class BrowserLoggingTests
     public async Task ApiRequests_AreNotLogged()
     {
         using var server = new FakeApiServer();
-        server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "[]");
+        server.Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List());
         var services = new ServiceCollection().AddClientUnderTest(server);
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace));
         await using var provider = services.BuildServiceProvider();
 
-        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(CancellationToken.None);
+        await provider.GetRequiredService<GetComponentsHandler>().HandleAsync(new SmtOrders.Client.Common.Api.ListRequest(1, 5), null, CancellationToken.None);
 
         var categories = provider.GetFakeLogCollector().GetSnapshot().Select(record => record.Category ?? string.Empty);
         Assert.IsFalse(categories.Any(category => category.StartsWith("System.Net.Http", StringComparison.Ordinal)));

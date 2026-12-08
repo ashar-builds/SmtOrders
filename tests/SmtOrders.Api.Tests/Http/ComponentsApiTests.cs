@@ -87,23 +87,17 @@ public sealed class ComponentsApiTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task GetAll_WithBoardFilter_ReturnsOnlyComponentsOfThatBoardAndSharedOnesForBoth()
+    public async Task GetAll_WithBoardFilter_ReturnsOnlyComponentsOfThatBoard()
     {
         using var client = factory.CreateClient();
         var shared = await client.CreateComponentAsync(CancellationToken, "Shared");
-        var onlyFront = await client.CreateComponentAsync(CancellationToken, "OnlyFront");
-        var onlyRear = await client.CreateComponentAsync(CancellationToken, "OnlyRear");
-        await client.CreateComponentAsync(CancellationToken, "Unused");
-        var front = await client.CreateBoardAsync([shared, onlyFront], CancellationToken, "Front");
-        var rear = await client.CreateBoardAsync([shared, onlyRear], CancellationToken, "Rear");
+        var rearOnly = await client.CreateComponentAsync(CancellationToken, "Rear only");
+        var front = await client.CreateBoardAsync([shared], CancellationToken);
+        var rear = await client.CreateBoardAsync([shared, rearOnly], CancellationToken);
 
-        using var frontResponse = await client.GetAsync($"/api/components?boardId={front}", CancellationToken);
-        using var rearResponse = await client.GetAsync($"/api/components?boardId={rear}", CancellationToken);
-        using var allResponse = await client.GetAsync("/api/components", CancellationToken);
-
-        CollectionAssert.AreEquivalent(new[] { "Shared", "OnlyFront" }, Descriptions(await frontResponse.ReadJsonAsync(CancellationToken)));
-        CollectionAssert.AreEquivalent(new[] { "Shared", "OnlyRear" }, Descriptions(await rearResponse.ReadJsonAsync(CancellationToken)));
-        Assert.AreEqual(4, (await allResponse.ReadJsonAsync(CancellationToken)).GetArrayLength());
+        CollectionAssert.AreEqual(new[] { "Shared" }, await client.DescriptionsAsync($"/api/components?boardId={front}", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "Rear only", "Shared" }, await client.DescriptionsAsync($"/api/components?boardId={rear}", CancellationToken));
+        CollectionAssert.AreEqual(new[] { "Rear only" }, await client.DescriptionsAsync("/api/components?search=rear", CancellationToken));
     }
 
     [TestMethod]
@@ -124,13 +118,12 @@ public sealed class ComponentsApiTests(TestContext testContext) : IDisposable
     public async Task Put_ComponentUsedByABoard_StillUpdatesAndTheBoardSeesTheChange()
     {
         using var client = factory.CreateClient();
-        var componentId = await client.CreateComponentAsync(CancellationToken, "Old", 1);
+        var componentId = await client.CreateComponentAsync(CancellationToken, "Old");
         var boardId = await client.CreateBoardAsync([componentId], CancellationToken);
 
         await client.PutAsJsonAsync($"/api/components/{componentId}", new { description = "New", quantity = 2 }, CancellationToken);
 
-        var board = await (await client.GetAsync($"/api/boards/{boardId}", CancellationToken)).ReadJsonAsync(CancellationToken);
-        Assert.AreEqual("New", board.GetProperty("components")[0].GetProperty("description").GetString());
+        CollectionAssert.AreEqual(new[] { "New" }, await client.DescriptionsAsync($"/api/components?boardId={boardId}", CancellationToken));
     }
 
     [TestMethod]
@@ -156,23 +149,19 @@ public sealed class ComponentsApiTests(TestContext testContext) : IDisposable
     }
 
     [TestMethod]
-    public async Task Delete_ComponentUsedByBoards_Returns409ListingEveryBoardThatUsesIt()
+    public async Task Delete_ComponentUsedByBoards_Returns409WithoutListingTheBoards()
     {
         using var client = factory.CreateClient();
-        var componentId = await client.CreateComponentAsync(CancellationToken, "Resistor");
-        var front = await client.CreateBoardAsync([componentId], CancellationToken, "Front panel");
-        var rear = await client.CreateBoardAsync([componentId], CancellationToken, "Rear panel");
+        var componentId = await client.CreateComponentAsync(CancellationToken);
+        var boardId = await client.CreateBoardAsync([componentId], CancellationToken, "Secret board");
 
         using var response = await client.DeleteAsync($"/api/components/{componentId}", CancellationToken);
 
         response.AssertProblem(HttpStatusCode.Conflict);
         var json = await response.ReadJsonAsync(CancellationToken);
-        Assert.Contains("cannot be deleted", json.GetProperty("title").GetString()!);
-        var reasons = json.GetProperty("reasons").EnumerateArray().Select(reason => reason.GetString()!).ToList();
-        Assert.HasCount(2, reasons);
-        Assert.IsTrue(reasons.Any(reason => reason.Contains(front.ToString(), StringComparison.Ordinal) && reason.Contains("Front panel", StringComparison.Ordinal)));
-        Assert.IsTrue(reasons.Any(reason => reason.Contains(rear.ToString(), StringComparison.Ordinal) && reason.Contains("Rear panel", StringComparison.Ordinal)));
-        Assert.AreEqual(HttpStatusCode.OK, (await client.GetAsync($"/api/components/{componentId}", CancellationToken)).StatusCode);
+        Assert.IsFalse(json.TryGetProperty("reasons", out _));
+        Assert.DoesNotContain(boardId.ToString(), json.GetRawText());
+        Assert.DoesNotContain("Secret board", json.GetRawText());
     }
 
     [TestMethod]

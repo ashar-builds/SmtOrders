@@ -10,5 +10,5 @@ public sealed class Order : IEntity
 
     public ICollection<Board> Boards { get; } = [];
 
-    public void ReplaceBoards(IEnumerable<Board> boards) => Boards.ReplaceWith(boards);
+    public void ChangeBoards(IEnumerable<Board> add, IReadOnlyCollection<Guid> removeIds) => Boards.Change(add, removeIds);
 }

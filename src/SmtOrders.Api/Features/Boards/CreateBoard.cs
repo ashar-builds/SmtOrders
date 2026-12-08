@@ -1,8 +1,8 @@
 using SmtOrders.Api.Common.Handlers;
 using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Components;
-using SmtOrders.Contracts.Boards;
 using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Boards;
 using SmtOrders.Contracts.Results;
 
 namespace SmtOrders.Api.Features.Boards;
@@ -33,13 +33,8 @@ public sealed partial class CreateBoardHandler(
             return ComponentErrors.NotFound(missing);
         }
 
-        var board = new Board
-        {
-            Description = request.Description,
-            Length = request.Length,
-            Width = request.Width,
-        };
-        board.ReplaceComponents(selected);
+        var board = new Board { Description = request.Description, Length = request.Length, Width = request.Width };
+        board.ChangeComponents(selected, []);
 
         boards.Add(board);
         logger.Saving(Operation);

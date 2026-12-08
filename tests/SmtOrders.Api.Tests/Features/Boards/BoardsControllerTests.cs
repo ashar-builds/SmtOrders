@@ -2,11 +2,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmtOrders.Api.Domain;
-using SmtOrders.Api.Features.Boards;
 using SmtOrders.Api.Features.Components;
+using SmtOrders.Api.Features.Boards;
 using SmtOrders.Api.Tests.Support;
-using SmtOrders.Contracts.Boards;
 using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Boards;
 
 namespace SmtOrders.Api.Tests.Features.Boards;
 
@@ -22,45 +22,36 @@ public sealed class BoardsControllerTests(TestContext testContext)
     private CancellationToken CancellationToken => testContext.CancellationToken;
 
     [TestMethod]
-    public async Task GetAll_WithOrderFilter_ReturnsStatus200WithBoards()
+    public async Task GetAll_ReturnsStatus200WithThePage()
     {
-        var orderId = Guid.CreateVersion7();
-        boards.GetAllDetailsAsync(orderId, CancellationToken).Returns(new List<Board> { TestData.NewBoard() });
+        var page = new PagedResponse<BoardResponse>([new BoardResponse(Guid.CreateVersion7(), "one", 1m, 1m, 1)], 1, 1, 20);
+        boards.GetPageAsync(Arg.Any<BoardQuery>(), CancellationToken).Returns(page);
 
-        var actionResult = await controller.GetAll(orderId, new GetBoardsHandler(boards, NullLogger<GetBoardsHandler>.Instance), CancellationToken);
+        var actionResult = await controller.GetAll(new BoardQuery(), new GetBoardsHandler(boards, NullLogger<GetBoardsHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.ContainsSingle(ControllerTestSetup.ValueOf<IReadOnlyList<BoardResponse>>(actionResult.Result));
+        Assert.AreSame(page, ControllerTestSetup.ValueOf<PagedResponse<BoardResponse>>(actionResult.Result));
     }
 
     [TestMethod]
-    public async Task GetById_ExistingBoard_ReturnsStatus200WithBoard()
+    public async Task GetById_ReturnsStatus200Or404()
     {
-        var board = TestData.NewBoard("Main");
-        boards.GetDetailsAsync(board.Id, CancellationToken).Returns(board);
+        var item = new BoardResponse(Guid.CreateVersion7(), "one", 1m, 1m, 1);
+        boards.GetSummaryAsync(item.Id, CancellationToken).Returns(item);
 
-        var actionResult = await controller.GetById(board.Id, new GetBoardByIdHandler(boards, NullLogger<GetBoardByIdHandler>.Instance), CancellationToken);
+        var found = await controller.GetById(item.Id, new GetBoardByIdHandler(boards, NullLogger<GetBoardByIdHandler>.Instance), CancellationToken);
+        var unknown = await controller.GetById(Guid.CreateVersion7(), new GetBoardByIdHandler(boards, NullLogger<GetBoardByIdHandler>.Instance), CancellationToken);
 
-        Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.AreEqual("Main", ControllerTestSetup.ValueOf<BoardResponse>(actionResult.Result).Description);
+        Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(found.Result));
+        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(unknown.Result));
     }
 
     [TestMethod]
-    public async Task GetById_UnknownBoard_ReturnsStatus404()
+    public async Task Create_ReturnsStatus201WithIdAndLocation()
     {
-        boards.GetDetailsAsync(Arg.Any<Guid>(), CancellationToken).Returns((Board?)null);
-
-        var actionResult = await controller.GetById(Guid.CreateVersion7(), new GetBoardByIdHandler(boards, NullLogger<GetBoardByIdHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
-    }
-
-    [TestMethod]
-    public async Task Create_ExistingComponents_ReturnsStatus201WithIdAndLocation()
-    {
-        var component = TestData.NewComponent();
-        components.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Component> { component });
-        var request = new CreateBoardRequest { Description = "Main", Length = 10m, Width = 5m, ComponentIds = [component.Id] };
+        var part = TestData.NewComponent();
+        components.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Component> { part });
+        var request = new CreateBoardRequest { Description = "New", Length = 2m, Width = 1m, ComponentIds = [part.Id] };
 
         var actionResult = await controller.Create(request, new CreateBoardHandler(boards, components, NullLogger<CreateBoardHandler>.Instance), CancellationToken);
 
@@ -70,73 +61,43 @@ public sealed class BoardsControllerTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Create_UnknownComponent_ReturnsStatus404WithoutLocation()
+    public async Task Update_ReturnsStatus200Or404()
     {
+        var board = TestData.NewBoard();
+        boards.FindAsync(board.Id, CancellationToken).Returns(board);
         components.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Component>());
-        var request = new CreateBoardRequest { Description = "Main", Length = 10m, Width = 5m, ComponentIds = [Guid.CreateVersion7()] };
+        boards.CountComponentsAsync(board.Id, CancellationToken).Returns(1);
+        var request = new UpdateBoardRequest { Description = "New", Length = 2m, Width = 1m };
 
-        var actionResult = await controller.Create(request, new CreateBoardHandler(boards, components, NullLogger<CreateBoardHandler>.Instance), CancellationToken);
+        var updated = await controller.Update(board.Id, request, new UpdateBoardHandler(boards, components, NullLogger<UpdateBoardHandler>.Instance), CancellationToken);
+        var unknown = await controller.Update(Guid.CreateVersion7(), request, new UpdateBoardHandler(boards, components, NullLogger<UpdateBoardHandler>.Instance), CancellationToken);
 
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.IsFalse(controller.Response.Headers.ContainsKey("Location"));
+        Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(updated.Result));
+        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(unknown.Result));
     }
 
     [TestMethod]
-    public async Task Update_ExistingBoard_ReturnsStatus200WithId()
-    {
-        var component = TestData.NewComponent();
-        var board = TestData.NewBoard("Board", component);
-        boards.GetWithComponentsAsync(board.Id, CancellationToken).Returns(board);
-        components.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Component> { component });
-        var request = new UpdateBoardRequest { Description = "New", Length = 10m, Width = 5m, ComponentIds = [component.Id] };
-
-        var actionResult = await controller.Update(board.Id, request, new UpdateBoardHandler(boards, components, NullLogger<UpdateBoardHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.AreEqual(board.Id, ControllerTestSetup.ValueOf<IdResponse>(actionResult.Result).Id);
-    }
-
-    [TestMethod]
-    public async Task Update_UnknownBoard_ReturnsStatus404()
-    {
-        boards.GetWithComponentsAsync(Arg.Any<Guid>(), CancellationToken).Returns((Board?)null);
-        var request = new UpdateBoardRequest { Description = "New", Length = 10m, Width = 5m, ComponentIds = [Guid.CreateVersion7()] };
-
-        var actionResult = await controller.Update(Guid.CreateVersion7(), request, new UpdateBoardHandler(boards, components, NullLogger<UpdateBoardHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
-    }
-
-    [TestMethod]
-    public async Task Delete_BoardNoOrderUses_ReturnsStatus204()
+    public async Task Delete_ReturnsStatus204Or404()
     {
         var board = TestData.NewBoard();
-        boards.GetWithOrdersAsync(board.Id, CancellationToken).Returns(board);
+        boards.FindAsync(board.Id, CancellationToken).Returns(board);
 
-        var actionResult = await controller.Delete(board.Id, new DeleteBoardHandler(boards, NullLogger<DeleteBoardHandler>.Instance), CancellationToken);
+        var deleted = await controller.Delete(board.Id, new DeleteBoardHandler(boards, NullLogger<DeleteBoardHandler>.Instance), CancellationToken);
+        var unknown = await controller.Delete(Guid.CreateVersion7(), new DeleteBoardHandler(boards, NullLogger<DeleteBoardHandler>.Instance), CancellationToken);
 
-        Assert.AreEqual(StatusCodes.Status204NoContent, ControllerTestSetup.StatusOf(actionResult));
+        Assert.AreEqual(StatusCodes.Status204NoContent, ControllerTestSetup.StatusOf(deleted));
+        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(unknown));
     }
 
     [TestMethod]
-    public async Task Delete_BoardUsedByAnOrder_ReturnsStatus409()
+    public async Task Delete_BoardInUse_ReturnsStatus409()
     {
         var board = TestData.NewBoard();
-        TestData.NewOrder("Order", board);
-        boards.GetWithOrdersAsync(board.Id, CancellationToken).Returns(board);
+        boards.FindAsync(board.Id, CancellationToken).Returns(board);
+        boards.IsUsedByAnOrderAsync(board.Id, CancellationToken).Returns(true);
 
         var actionResult = await controller.Delete(board.Id, new DeleteBoardHandler(boards, NullLogger<DeleteBoardHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status409Conflict, ControllerTestSetup.StatusOf(actionResult));
-    }
-
-    [TestMethod]
-    public async Task Delete_UnknownBoard_ReturnsStatus404()
-    {
-        boards.GetWithOrdersAsync(Arg.Any<Guid>(), CancellationToken).Returns((Board?)null);
-
-        var actionResult = await controller.Delete(Guid.CreateVersion7(), new DeleteBoardHandler(boards, NullLogger<DeleteBoardHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult));
     }
 }

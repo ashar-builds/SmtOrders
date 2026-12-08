@@ -22,44 +22,36 @@ public sealed class OrdersControllerTests(TestContext testContext)
     private CancellationToken CancellationToken => testContext.CancellationToken;
 
     [TestMethod]
-    public async Task GetAll_ReturnsStatus200WithOrders()
+    public async Task GetAll_ReturnsStatus200WithThePage()
     {
-        orders.GetAllWithBoardsAndComponentsAsync(CancellationToken).Returns(new List<Order> { TestData.NewOrder("A"), TestData.NewOrder("B") });
+        var page = new PagedResponse<OrderResponse>([new OrderResponse(Guid.CreateVersion7(), "one", DateTimeOffset.UnixEpoch, 1)], 1, 1, 20);
+        orders.GetPageAsync(Arg.Any<OrderQuery>(), CancellationToken).Returns(page);
 
-        var actionResult = await controller.GetAll(new GetOrdersHandler(orders, NullLogger<GetOrdersHandler>.Instance), CancellationToken);
+        var actionResult = await controller.GetAll(new OrderQuery(), new GetOrdersHandler(orders, NullLogger<GetOrdersHandler>.Instance), CancellationToken);
 
         Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.HasCount(2, ControllerTestSetup.ValueOf<IReadOnlyList<OrderResponse>>(actionResult.Result));
+        Assert.AreSame(page, ControllerTestSetup.ValueOf<PagedResponse<OrderResponse>>(actionResult.Result));
     }
 
     [TestMethod]
-    public async Task GetById_ExistingOrder_ReturnsStatus200WithOrder()
+    public async Task GetById_ReturnsStatus200Or404()
     {
-        var order = TestData.NewOrder("Batch");
-        orders.GetWithBoardsAndComponentsAsync(order.Id, CancellationToken).Returns(order);
+        var item = new OrderResponse(Guid.CreateVersion7(), "one", DateTimeOffset.UnixEpoch, 1);
+        orders.GetSummaryAsync(item.Id, CancellationToken).Returns(item);
 
-        var actionResult = await controller.GetById(order.Id, new GetOrderByIdHandler(orders, NullLogger<GetOrderByIdHandler>.Instance), CancellationToken);
+        var found = await controller.GetById(item.Id, new GetOrderByIdHandler(orders, NullLogger<GetOrderByIdHandler>.Instance), CancellationToken);
+        var unknown = await controller.GetById(Guid.CreateVersion7(), new GetOrderByIdHandler(orders, NullLogger<GetOrderByIdHandler>.Instance), CancellationToken);
 
-        Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.AreEqual("Batch", ControllerTestSetup.ValueOf<OrderResponse>(actionResult.Result).Description);
+        Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(found.Result));
+        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(unknown.Result));
     }
 
     [TestMethod]
-    public async Task GetById_UnknownOrder_ReturnsStatus404()
+    public async Task Create_ReturnsStatus201WithIdAndLocation()
     {
-        orders.GetWithBoardsAndComponentsAsync(Arg.Any<Guid>(), CancellationToken).Returns((Order?)null);
-
-        var actionResult = await controller.GetById(Guid.CreateVersion7(), new GetOrderByIdHandler(orders, NullLogger<GetOrderByIdHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
-    }
-
-    [TestMethod]
-    public async Task Create_ExistingBoards_ReturnsStatus201WithIdAndLocation()
-    {
-        var board = TestData.NewBoard();
-        boards.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Board> { board });
-        var request = new CreateOrderRequest { Description = "Batch", OrderDate = DateTimeOffset.UnixEpoch, BoardIds = [board.Id] };
+        var part = TestData.NewBoard();
+        boards.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Board> { part });
+        var request = new CreateOrderRequest { Description = "New", OrderDate = DateTimeOffset.UnixEpoch, BoardIds = [part.Id] };
 
         var actionResult = await controller.Create(request, new CreateOrderHandler(orders, boards, NullLogger<CreateOrderHandler>.Instance), CancellationToken);
 
@@ -69,61 +61,31 @@ public sealed class OrdersControllerTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Create_UnknownBoard_ReturnsStatus404WithoutLocation()
+    public async Task Update_ReturnsStatus200Or404()
     {
+        var order = TestData.NewOrder();
+        orders.FindAsync(order.Id, CancellationToken).Returns(order);
         boards.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Board>());
-        var request = new CreateOrderRequest { Description = "Batch", OrderDate = DateTimeOffset.UnixEpoch, BoardIds = [Guid.CreateVersion7()] };
+        orders.CountBoardsAsync(order.Id, CancellationToken).Returns(1);
+        var request = new UpdateOrderRequest { Description = "New", OrderDate = DateTimeOffset.UnixEpoch };
 
-        var actionResult = await controller.Create(request, new CreateOrderHandler(orders, boards, NullLogger<CreateOrderHandler>.Instance), CancellationToken);
+        var updated = await controller.Update(order.Id, request, new UpdateOrderHandler(orders, boards, NullLogger<UpdateOrderHandler>.Instance), CancellationToken);
+        var unknown = await controller.Update(Guid.CreateVersion7(), request, new UpdateOrderHandler(orders, boards, NullLogger<UpdateOrderHandler>.Instance), CancellationToken);
 
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.IsFalse(controller.Response.Headers.ContainsKey("Location"));
+        Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(updated.Result));
+        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(unknown.Result));
     }
 
     [TestMethod]
-    public async Task Update_ExistingOrder_ReturnsStatus200WithId()
+    public async Task Delete_ReturnsStatus204Or404()
     {
-        var board = TestData.NewBoard();
-        var order = TestData.NewOrder("Order", board);
-        orders.GetWithBoardsAsync(order.Id, CancellationToken).Returns(order);
-        boards.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), CancellationToken).Returns(new List<Board> { board });
-        var request = new UpdateOrderRequest { Description = "New", OrderDate = DateTimeOffset.UnixEpoch, BoardIds = [board.Id] };
-
-        var actionResult = await controller.Update(order.Id, request, new UpdateOrderHandler(orders, boards, NullLogger<UpdateOrderHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status200OK, ControllerTestSetup.StatusOf(actionResult.Result));
-        Assert.AreEqual(order.Id, ControllerTestSetup.ValueOf<IdResponse>(actionResult.Result).Id);
-    }
-
-    [TestMethod]
-    public async Task Update_UnknownOrder_ReturnsStatus404()
-    {
-        orders.GetWithBoardsAsync(Arg.Any<Guid>(), CancellationToken).Returns((Order?)null);
-        var request = new UpdateOrderRequest { Description = "New", OrderDate = DateTimeOffset.UnixEpoch, BoardIds = [Guid.CreateVersion7()] };
-
-        var actionResult = await controller.Update(Guid.CreateVersion7(), request, new UpdateOrderHandler(orders, boards, NullLogger<UpdateOrderHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult.Result));
-    }
-
-    [TestMethod]
-    public async Task Delete_ExistingOrder_ReturnsStatus204EvenWithBoards()
-    {
-        var order = TestData.NewOrder("Order", TestData.NewBoard());
+        var order = TestData.NewOrder();
         orders.FindAsync(order.Id, CancellationToken).Returns(order);
 
-        var actionResult = await controller.Delete(order.Id, new DeleteOrderHandler(orders, NullLogger<DeleteOrderHandler>.Instance), CancellationToken);
+        var deleted = await controller.Delete(order.Id, new DeleteOrderHandler(orders, NullLogger<DeleteOrderHandler>.Instance), CancellationToken);
+        var unknown = await controller.Delete(Guid.CreateVersion7(), new DeleteOrderHandler(orders, NullLogger<DeleteOrderHandler>.Instance), CancellationToken);
 
-        Assert.AreEqual(StatusCodes.Status204NoContent, ControllerTestSetup.StatusOf(actionResult));
-    }
-
-    [TestMethod]
-    public async Task Delete_UnknownOrder_ReturnsStatus404()
-    {
-        orders.FindAsync(Arg.Any<Guid>(), CancellationToken).Returns((Order?)null);
-
-        var actionResult = await controller.Delete(Guid.CreateVersion7(), new DeleteOrderHandler(orders, NullLogger<DeleteOrderHandler>.Instance), CancellationToken);
-
-        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(actionResult));
+        Assert.AreEqual(StatusCodes.Status204NoContent, ControllerTestSetup.StatusOf(deleted));
+        Assert.AreEqual(StatusCodes.Status404NotFound, ControllerTestSetup.StatusOf(unknown));
     }
 }

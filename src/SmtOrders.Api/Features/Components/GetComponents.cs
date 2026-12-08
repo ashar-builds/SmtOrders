@@ -1,4 +1,5 @@
 using SmtOrders.Api.Common.Handlers;
+using SmtOrders.Contracts.Common;
 using SmtOrders.Contracts.Components;
 using SmtOrders.Contracts.Results;
 
@@ -8,23 +9,22 @@ public sealed partial class GetComponentsHandler(IComponentRepository repository
 {
     private const string Operation = "Listing the components";
 
-    public async Task<Result<IReadOnlyList<ComponentResponse>>> HandleAsync(Guid? boardId, CancellationToken cancellationToken)
+    public async Task<Result<PagedResponse<ComponentResponse>>> HandleAsync(ComponentQuery query, CancellationToken cancellationToken)
     {
         logger.Started(Operation);
 
-        if (InputGuard.OptionalId(boardId, nameof(boardId)) is { } invalid)
+        if (InputGuard.Request(query) is { } invalid)
         {
             logger.InvalidInput(Operation, invalid.Reasons);
             return invalid;
         }
 
-        var components = await repository.GetAllAsync(boardId, cancellationToken);
+        var page = await repository.GetPageAsync(query, cancellationToken);
 
-        IReadOnlyList<ComponentResponse> responses = components.Select(component => component.ToResponse()).ToList();
-        LogComponentsReturned(components.Count, boardId);
-        return responses;
+        LogComponentsReturned(page.Items.Count, page.TotalCount, page.Page);
+        return page;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} components were returned (board filter: {BoardId})")]
-    private partial void LogComponentsReturned(int count, Guid? boardId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Returned {Count} of {TotalCount} components (page {Page})")]
+    private partial void LogComponentsReturned(int count, int totalCount, int page);
 }

@@ -1,10 +1,11 @@
+using SmtOrders.Contracts.Common;
+using SmtOrders.Contracts.Orders;
 using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
-using SmtOrders.Api.Domain;
 using SmtOrders.Api.Features.Orders;
 using SmtOrders.Api.Tests.Support;
 
@@ -74,8 +75,8 @@ public sealed class ErrorHandlingApiTests(TestContext testContext) : IDisposable
     public async Task UnhandledException_Returns500ProblemWithoutLeakingDetails()
     {
         var failing = Substitute.For<IOrderRepository>();
-        failing.GetAllWithBoardsAndComponentsAsync(Arg.Any<CancellationToken>())
-            .Returns<IReadOnlyList<Order>>(_ => throw new InvalidOperationException("secret connection string"));
+        failing.GetPageAsync(Arg.Any<OrderQuery>(), Arg.Any<CancellationToken>())
+            .Returns<PagedResponse<OrderResponse>>(_ => throw new InvalidOperationException("secret connection string"));
         using var failingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IOrderRepository>();

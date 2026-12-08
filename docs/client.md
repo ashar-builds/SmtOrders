@@ -1,14 +1,14 @@
 # Web client
 
-A standalone Blazor WebAssembly app with a sidebar and one page each for orders, boards and components.
+A standalone Blazor WebAssembly app with a sidebar and one page each for orders, boards and components. Opening a page sends you to Auth0 to sign in.
 
 ## What the UI does
 
-- **Tables** have search, sorting and paging (5 rows by default). Columns can be hidden, except Description and Actions.
-- **Actions** on a row are view, edit and delete. View (the eye icon, on orders and boards) opens the full details in a popup.
+- **Tables** page, sort and search on the server (5 rows by default). Columns can be hidden, except Description and Actions. Orders can be filtered by board, and boards by component.
+- **Actions** on a row are view, edit and delete. View (the eye icon, on orders and boards) opens a popup that loads boards page by page, and a board's components only when you ask.
 - **Forms** open in a dialog. Required fields are marked `*`, errors appear as you type, and Save stays disabled until the form is valid.
 - **Progress** is shown on Save and Delete, which ignore repeat clicks.
-- **Selections** mirror the API: a board picks existing components, an order picks existing boards.
+- **Selections** mirror the API: a new board picks components, a new order picks boards. Editing lists the current ones page by page with Remove, and a searchable picker adds more. Choices load when a picker is opened.
 - **Sidebar** collapses to icons with tooltips, and becomes a drawer on small screens.
 
 ## Structure
@@ -18,7 +18,8 @@ src/SmtOrders.Client
 ├── Program.cs                      composition root
 ├── Common/
 │   ├── Api/                        Refit registration, JSON context, ApiResponseMapper
-│   ├── Components/                 shared dialogs, list and form base classes, column picker
+│   ├── Auth/                       sign-in setup, token handler, account menu
+│   ├── Components/                 shared dialogs, pickers, paged lists, list and form base classes
 │   ├── Forms/                      request validation and submission
 │   ├── Handlers/                   IHandler, registration, result logging
 │   ├── Layout/                     MainLayout

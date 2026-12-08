@@ -55,10 +55,10 @@ public sealed class ApiOptionsTests(TestContext testContext)
     [TestMethod]
     public async Task AddApiClients_SendsRequestsToTheConfiguredBaseAddress()
     {
-        using var server = new FakeApiServer().Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, "[]");
+        using var server = new FakeApiServer().Respond(HttpMethod.Get, "/api/components", HttpStatusCode.OK, Json.List());
         using var provider = new ServiceCollection().AddClientUnderTest(server).BuildServiceProvider();
 
-        await provider.GetRequiredService<IComponentsApi>().GetComponentsAsync(CancellationToken);
+        await provider.GetRequiredService<IComponentsApi>().GetComponentsAsync(1, 20, null, null, null, null, CancellationToken);
 
         Assert.AreEqual(ClientServices.BaseAddress, Assert.ContainsSingle(server.Requests).Origin);
     }
@@ -69,6 +69,7 @@ public sealed class ApiOptionsTests(TestContext testContext)
         var services = new ServiceCollection();
         services.AddApiOptions(new ConfigurationBuilder().Build());
         services.AddApiClients();
+        services.AddSingleton<Microsoft.AspNetCore.Components.WebAssembly.Authentication.IAccessTokenProvider>(new SmtOrders.Client.Tests.Support.FakeTokenProvider());
         using var provider = services.BuildServiceProvider();
 
         Assert.ThrowsExactly<OptionsValidationException>(() => provider.GetRequiredService<IComponentsApi>());
